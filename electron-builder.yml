@@ -1,0 +1,31 @@
+appId: com.zeldt.island
+productName: Island
+directories:
+  output: release
+  buildResources: build
+files:
+  - main.js
+  - preload.js
+  - index.html
+  - package.json
+  - dist/**/*
+  - media/**/*
+  - src/**/*
+  - zapret-toggle.ps1
+  - zapret-task-register.ps1
+asar: false
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Остров
+  runAfterFinish: true
+  artifactName: "Island-Setup-${version}.exe"

@@ -1,0 +1,27 @@
+{
+  "name": "dynamic-island-app",
+  "version": "1.0.0",
+  "description": "Dynamic Island overlay for Windows",
+  "main": "main.js",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js --watch",
+    "start": "node build.js && electron .",
+    "setup": "node build.js && electron-builder --win nsis"
+  },
+  "author": "zeldt",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
