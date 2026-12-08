@@ -52,5 +52,10 @@ export function useUpdater() {
 /* Обновление стоит показывать в свёрнутом острове только на активных
  * стадиях — когда есть что сообщить пользователю. */
 export function isUpdateVisible(status) {
-  return status === 'available' || status === 'downloading' || status === 'downloaded';
+  return (
+    status === 'available' ||
+    status === 'downloading' ||
+    status === 'downloaded' ||
+    status === 'installing'
+  );
 }

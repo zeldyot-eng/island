@@ -386,7 +386,7 @@ export function App() {
           if (expanded) return;
           if (showUpdate) {
             // Свёрнутый остров занят обновлением: скачивание не трогаем,
-            // а готовое обновление ставим по клику.
+            // а готовое обновление ставится автоматически (см. updateService).
             if (update.status === 'downloaded') installUpdate();
             return;
           }

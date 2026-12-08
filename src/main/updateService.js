@@ -13,6 +13,8 @@
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // раз в 6 часов
 const FIRST_CHECK_DELAY_MS = 12 * 1000;       // не мешаем старту приложения
+const AUTO_INSTALL_DELAY_MS = 2500;           // «Готово» → автоустановка (без кнопки)
+const RESTART_ANIMATION_MS = 1500;            // анимация «Перезапуск…» перед выходом
 
 class UpdateService {
   constructor({ webContents, app }) {
@@ -31,6 +33,9 @@ class UpdateService {
 
     this.timer = null;
     this.firstTimer = null;
+    this.installTimer = null;   // таймер автоустановки после загрузки
+    this.quitTimer = null;      // таймер выхода после анимации перезапуска
+    this.installing = false;
     this.started = false;
   }
 
@@ -121,6 +126,8 @@ class UpdateService {
         percent: 100,
         error: ''
       });
+      // Обновление скачано — ставим автоматически, без участия пользователя.
+      this.scheduleAutoInstall();
     });
 
     autoUpdater.on('error', (err) => {
@@ -144,8 +151,8 @@ class UpdateService {
 
     this.manual = !!manual;
 
-    // Не запускаем повторную проверку поверх идущей загрузки.
-    if (this.status === 'downloading') {
+    // Не запускаем повторную проверку поверх идущей загрузки/установки.
+    if (this.status === 'downloading' || this.status === 'installing') {
       return { ok: true, status: this.status };
     }
 
@@ -160,16 +167,39 @@ class UpdateService {
     }
   }
 
+  /* Планируем автоустановку после завершения загрузки: показываем пару
+   * секунд «Готово», затем сами ставим и перезапускаемся. */
+  scheduleAutoInstall() {
+    if (this.installTimer || this.installing) return;
+    this.installTimer = setTimeout(() => { this.install(); }, AUTO_INSTALL_DELAY_MS);
+  }
+
+  /* Тихая установка без окна установщика + автоматический перезапуск.
+   * isSilent=true — мастер установки не открывается; isForceRunAfter=true —
+   * после обновления остров запускается сам. Перед выходом даём UI
+   * проиграть плавную анимацию «Перезапуск…». */
   install() {
-    if (!this.updater || this.status !== 'downloaded') return false;
-    try {
-      // isSilent=false — показать обычный установщик; isForceRunAfter=true —
-      // снова запустить остров после обновления.
-      this.updater.quitAndInstall(false, true);
-      return true;
-    } catch {
-      return false;
-    }
+    if (!this.updater) return false;
+    if (this.status !== 'downloaded' && this.status !== 'installing') return false;
+    if (this.installing) return true;
+
+    this.installing = true;
+    if (this.installTimer) { clearTimeout(this.installTimer); this.installTimer = null; }
+
+    this.setStatus('installing', { percent: 100, error: '' });
+
+    this.quitTimer = setTimeout(() => {
+      try {
+        this.updater.quitAndInstall(true, true);
+      } catch (err) {
+        this.installing = false;
+        this.setStatus('error', {
+          error: String(err?.message || err || 'Не удалось установить обновление')
+        });
+      }
+    }, RESTART_ANIMATION_MS);
+
+    return true;
   }
 
   destroy() {
@@ -181,7 +211,16 @@ class UpdateService {
       clearInterval(this.timer);
       this.timer = null;
     }
+    if (this.installTimer) {
+      clearTimeout(this.installTimer);
+      this.installTimer = null;
+    }
+    if (this.quitTimer) {
+      clearTimeout(this.quitTimer);
+      this.quitTimer = null;
+    }
     this.started = false;
+    this.installing = false;
   }
 }
 

@@ -5023,9 +5023,19 @@ button.tb-slider-icon:hover {
   color: var(--accent-soft);
 }
 
-.upd.done .upd-badge {
+.upd.done .upd-badge,
+.upd.installing .upd-badge {
   background: rgba(var(--accent-rgb), .22);
   color: var(--accent);
+}
+
+.upd-badge svg.spin {
+  animation: updSpin .9s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+@keyframes updSpin {
+  to { transform: rotate(360deg); }
 }
 
 .upd-badge svg {
@@ -5074,6 +5084,17 @@ button.tb-slider-icon:hover {
 
 .upd-bar .fill.pulse {
   animation: updGlow 1.5s ease-in-out infinite;
+}
+
+/* Стадия перезапуска: лёгкое «дыхание» полоски, чтобы переход выглядел
+ * плавно, а не как застывший 100%. */
+.upd.installing .upd-bar .fill {
+  animation: updBreath 1.4s ease-in-out infinite;
+}
+
+@keyframes updBreath {
+  0%, 100% { opacity: .65; }
+  50% { opacity: 1; }
 }
 
 @keyframes updGlow {

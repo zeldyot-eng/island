@@ -184,7 +184,8 @@ function UpdateSettings() {
     checking: 'Проверяем обновления…',
     available: 'Найдено обновление — начинаем загрузку…',
     downloading: `Загрузка… ${Math.round(Number(state?.percent) || 0)}%`,
-    downloaded: 'Обновление готово к установке',
+    downloaded: 'Обновление скачано — устанавливаем автоматически…',
+    installing: 'Перезапуск в новую версию…',
     current: 'У вас последняя версия',
     error: 'Не удалось проверить обновления'
   }[status] || 'Автообновление';
@@ -201,10 +202,10 @@ function UpdateSettings() {
     }
   };
 
-  const install = () => updateAPI.install?.();
-
   const checking = busy || status === 'checking';
   const downloading = status === 'downloading';
+  const installing = status === 'installing';
+  const lockedByUpdate = downloading || installing || status === 'downloaded';
 
   return (
     <div className={`update-card ${status}`}>
@@ -226,16 +227,11 @@ function UpdateSettings() {
         <button
           type="button"
           className="chip"
-          disabled={busy || downloading}
+          disabled={busy || lockedByUpdate}
           onClick={check}
         >
           {checking ? 'Проверяем…' : 'Проверить обновления'}
         </button>
-        {status === 'downloaded' && (
-          <button type="button" className="chip active" onClick={install}>
-            Установить и перезапустить
-          </button>
-        )}
       </div>
     </div>
   );
