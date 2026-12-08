@@ -7,15 +7,48 @@
 
 :root {
   --spring: cubic-bezier(.32, 1.2, .45, 1);
+
+  /* Акцентная палитра. Тема переключается атрибутом data-theme на <html>;
+   * по умолчанию — зелёная. */
   --accent: #4ade80;
   --accent-deep: #22c55e;
   --accent-soft: #86efac;
+  --accent-rgb: 74, 222, 128;
+  --accent-deep-rgb: 34, 197, 94;
+  --accent-soft-rgb: 134, 239, 172;
+  --accent-ink: #07120a;      /* текст и иконки поверх акцентной заливки */
+  --accent-pale: #eafff0;     /* почти белый оттенок акцента */
+
   --line: rgba(255, 255, 255, .07);
   --muted: rgba(255, 255, 255, .42);
   --glass: rgba(17, 18, 21, .96);
   --card-grad: linear-gradient(180deg, #0d0f12 0%, #090a0c 55%, #070809 100%);
   --shadow-island: inset 0 1px 0 rgba(255, 255, 255, .04);
   --shadow-island-hover: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+/* Фиолетовая тема. */
+:root[data-theme="purple"] {
+  --accent: #a78bfa;
+  --accent-deep: #8b5cf6;
+  --accent-soft: #c4b5fd;
+  --accent-rgb: 167, 139, 250;
+  --accent-deep-rgb: 139, 92, 246;
+  --accent-soft-rgb: 196, 181, 253;
+  --accent-ink: #140a24;
+  --accent-pale: #f1eaff;
+}
+
+/* Оранжевая тема. */
+:root[data-theme="orange"] {
+  --accent: #fb923c;
+  --accent-deep: #f97316;
+  --accent-soft: #fdba74;
+  --accent-rgb: 251, 146, 60;
+  --accent-deep-rgb: 249, 115, 22;
+  --accent-soft-rgb: 253, 186, 116;
+  --accent-ink: #1a0d02;
+  --accent-pale: #fff2e4;
 }
 
 * {
@@ -49,7 +82,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 2px solid rgba(74, 222, 128, .5);
+  outline: 2px solid rgba(var(--accent-rgb), .5);
   outline-offset: 2px;
 }
 
@@ -138,7 +171,7 @@ button:focus-visible {
 }
 
 .island:focus-visible {
-  outline: 2px solid rgba(74, 222, 128, .55);
+  outline: 2px solid rgba(var(--accent-rgb), .55);
   outline-offset: 4px;
 }
 
@@ -159,7 +192,7 @@ button:focus-visible {
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 7px rgba(74, 222, 128, .65);
+  box-shadow: 0 0 7px rgba(var(--accent-rgb), .65);
 }
 
 .clock .time {
@@ -256,7 +289,7 @@ button:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-deep), var(--accent-soft));
-  box-shadow: 0 0 6px rgba(74, 222, 128, .45);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), .45);
   transition: width .5s linear;
 }
 
@@ -375,7 +408,7 @@ button:focus-visible {
   flex: none;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 8px rgba(74, 222, 128, .55);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .55);
 }
 
 .live-dot.playing {
@@ -466,7 +499,7 @@ button:focus-visible {
   position: absolute;
   inset: 12px;
   border-radius: 24px;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(74, 222, 128, .38), transparent 72%);
+  background: radial-gradient(50% 50% at 50% 50%, rgba(var(--accent-rgb), .38), transparent 72%);
   filter: blur(24px);
   opacity: .22;
   transition: opacity .4s ease;
@@ -564,7 +597,7 @@ button:focus-visible {
 }
 
 .progress-row:focus-visible {
-  box-shadow: 0 0 0 1px rgba(74, 222, 128, .35);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35);
 }
 
 .progress.disabled .progress-row {
@@ -592,7 +625,7 @@ button:focus-visible {
   bottom: 0;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-deep), var(--accent-soft));
-  box-shadow: 0 0 8px rgba(74, 222, 128, .35);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .35);
 }
 
 .progress-knob {
@@ -602,8 +635,8 @@ button:focus-visible {
   height: 11px;
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(.7);
-  background: #eafff0;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, .18), 0 3px 10px rgba(0, 0, 0, .5);
+  background: var(--accent-pale);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .18), 0 3px 10px rgba(0, 0, 0, .5);
   opacity: 0;
   transition: opacity .16s ease, transform .16s var(--spring);
 }
@@ -681,13 +714,13 @@ button:focus-visible {
   background: var(--accent);
   color: #07110a;
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(34, 197, 94, .32), inset 0 1px 0 rgba(255, 255, 255, .35);
+  box-shadow: 0 10px 26px rgba(var(--accent-deep-rgb), .32), inset 0 1px 0 rgba(255, 255, 255, .35);
   transition: background .2s, box-shadow .2s;
 }
 
 .play:hover:not(:disabled) {
   background: var(--accent-soft);
-  box-shadow: 0 12px 32px rgba(34, 197, 94, .44), inset 0 1px 0 rgba(255, 255, 255, .4);
+  box-shadow: 0 12px 32px rgba(var(--accent-deep-rgb), .44), inset 0 1px 0 rgba(255, 255, 255, .4);
 }
 
 .play:disabled {
@@ -737,7 +770,7 @@ button:focus-visible {
 
 .foot-state.playing i {
   background: var(--accent);
-  box-shadow: 0 0 6px rgba(74, 222, 128, .5);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), .5);
 }
 
 .foot-source {
@@ -793,7 +826,7 @@ button:focus-visible {
 
 .search:focus-within {
   background: rgba(255, 255, 255, .07);
-  border-color: rgba(74, 222, 128, .3);
+  border-color: rgba(var(--accent-rgb), .3);
 }
 
 .search svg {
@@ -887,7 +920,7 @@ button:focus-visible {
 }
 
 .search-gear.on {
-  background: rgba(74, 222, 128, .16);
+  background: rgba(var(--accent-rgb), .16);
   color: var(--accent-soft);
 }
 
@@ -1121,7 +1154,7 @@ button:focus-visible {
 
 .now-chip:hover {
   background: rgba(255, 255, 255, .06);
-  border-color: rgba(74, 222, 128, .18);
+  border-color: rgba(var(--accent-rgb), .18);
 }
 
 .now-art {
@@ -1158,7 +1191,7 @@ button:focus-visible {
 
 .now-kicker i.playing {
   background: var(--accent);
-  box-shadow: 0 0 6px rgba(74, 222, 128, .55);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), .55);
 }
 
 .now-title {
@@ -1459,7 +1492,7 @@ button:focus-visible {
 }
 
 .droplet:hover {
-  box-shadow: var(--shadow-island-hover), 0 0 0 1px rgba(74, 222, 128, .16);
+  box-shadow: var(--shadow-island-hover), 0 0 0 1px rgba(var(--accent-rgb), .16);
 }
 
 /* Во время всасывания окно уже не должно ловить клики. */
@@ -1478,7 +1511,7 @@ button:focus-visible {
   margin-top: -8px;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(74, 222, 128, .55), transparent 70%);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), .55), transparent 70%);
   animation: islandGulp .55s cubic-bezier(.22, 1, .36, 1) forwards;
 }
 
@@ -1523,7 +1556,7 @@ button:focus-visible {
 
 .droplet-state.playing::after {
   background: var(--accent);
-  box-shadow: 0 0 7px rgba(74, 222, 128, .7);
+  box-shadow: 0 0 7px rgba(var(--accent-rgb), .7);
   animation: dropletPulse 2.1s ease-in-out infinite;
 }
 
@@ -1616,6 +1649,64 @@ button:focus-visible {
   color: rgba(255, 255, 255, .32);
 }
 
+/* Выбор акцентной темы: три цветных кружка. */
+.theme-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 12px;
+  border: 1px solid rgba(255, 255, 255, .055);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .032);
+}
+
+.theme-row .lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.theme-row .lbl b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .86);
+}
+
+.theme-row .lbl span {
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, .34);
+}
+
+.theme-opts {
+  flex: none;
+  display: flex;
+  gap: 7px;
+}
+
+.theme-opt {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+  transition: transform .16s var(--spring), box-shadow .16s;
+}
+
+.theme-opt:hover {
+  transform: scale(1.08);
+}
+
+.theme-opt.active {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .82), 0 0 12px var(--swatch);
+}
+
 /* Выбор режима музыки: большой остров или остров + круг. */
 
 .mode-card {
@@ -1675,8 +1766,8 @@ button:focus-visible {
 }
 
 .mode-opt.active {
-  border-color: rgba(74, 222, 128, .38);
-  background: rgba(74, 222, 128, .14);
+  border-color: rgba(var(--accent-rgb), .38);
+  background: rgba(var(--accent-rgb), .14);
   color: var(--accent-soft);
 }
 
@@ -1776,8 +1867,8 @@ button:focus-visible {
 }
 
 .chip.active {
-  border-color: rgba(74, 222, 128, .35);
-  background: rgba(74, 222, 128, .16);
+  border-color: rgba(var(--accent-rgb), .35);
+  background: rgba(var(--accent-rgb), .16);
   color: var(--accent-soft);
 }
 
@@ -1795,18 +1886,18 @@ button:focus-visible {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid rgba(74, 222, 128, .22);
+  border: 1px solid rgba(var(--accent-rgb), .22);
   border-radius: 10px;
-  background: rgba(74, 222, 128, .08);
+  background: rgba(var(--accent-rgb), .08);
   font-size: 11px;
   color: rgba(255, 255, 255, .62);
 }
 
 .drop-active button {
   padding: 6px 11px;
-  border: 1px solid rgba(74, 222, 128, .3);
+  border: 1px solid rgba(var(--accent-rgb), .3);
   border-radius: 8px;
-  background: rgba(74, 222, 128, .14);
+  background: rgba(var(--accent-rgb), .14);
   color: var(--accent-soft);
   font: inherit;
   font-size: 11px;
@@ -1815,7 +1906,7 @@ button:focus-visible {
 }
 
 .drop-active button:hover {
-  background: rgba(74, 222, 128, .24);
+  background: rgba(var(--accent-rgb), .24);
 }
 
 /* ================================================================== */
@@ -1873,7 +1964,7 @@ button:focus-visible {
 
 .qbtn:hover {
   background: rgba(255, 255, 255, .055);
-  border-color: rgba(74, 222, 128, .16);
+  border-color: rgba(var(--accent-rgb), .16);
 }
 
 .qbtn:active {
@@ -1932,10 +2023,10 @@ button:focus-visible {
 }
 
 .tile-zapret.on .zapret-ico {
-  background: rgba(74, 222, 128, .16);
-  border-color: rgba(74, 222, 128, .42);
+  background: rgba(var(--accent-rgb), .16);
+  border-color: rgba(var(--accent-rgb), .42);
   color: var(--accent-soft);
-  box-shadow: 0 0 18px rgba(74, 222, 128, .3);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), .3);
 }
 
 .zapret-dot {
@@ -2178,7 +2269,7 @@ button:focus-visible {
   width: 27px;
   height: 27px;
   font-size: 11px;
-  background: linear-gradient(145deg, rgba(74, 222, 128, .34), rgba(74, 222, 128, .12));
+  background: linear-gradient(145deg, rgba(var(--accent-rgb), .34), rgba(var(--accent-rgb), .12));
   color: rgba(255, 255, 255, .9);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
 }
@@ -2259,7 +2350,7 @@ button:focus-visible {
  * плавно переезжает под новую иконку, а не гаснет и вспыхивает. */
 .tb-app-dot-active {
   background: var(--accent-soft);
-  box-shadow: 0 0 7px rgba(74, 222, 128, .55);
+  box-shadow: 0 0 7px rgba(var(--accent-rgb), .55);
 }
 
 .tb-app-count {
@@ -2334,7 +2425,7 @@ button:focus-visible {
   font-weight: 700;
   line-height: 1;
   color: rgba(255, 255, 255, .86);
-  background: rgba(74, 222, 128, .26);
+  background: rgba(var(--accent-rgb), .26);
   box-shadow: 0 0 0 2px rgba(16, 17, 21, .9);
   pointer-events: none;
 }
@@ -2417,7 +2508,7 @@ button:focus-visible {
 }
 
 .tb-net.online {
-  color: rgba(134, 239, 172, .8);
+  color: rgba(var(--accent-soft-rgb), .8);
 }
 
 .tb-toggles {
@@ -2450,8 +2541,8 @@ button:focus-visible {
 }
 
 .tb-toggle.on {
-  border-color: rgba(74, 222, 128, .32);
-  background: rgba(74, 222, 128, .14);
+  border-color: rgba(var(--accent-rgb), .32);
+  background: rgba(var(--accent-rgb), .14);
   color: var(--accent-soft);
 }
 
@@ -2471,7 +2562,7 @@ button:focus-visible {
 }
 
 .tb-toggle.on .tb-toggle-ico {
-  background: rgba(74, 222, 128, .18);
+  background: rgba(var(--accent-rgb), .18);
   color: var(--accent-soft);
 }
 
@@ -2560,12 +2651,12 @@ button.tb-slider-icon:hover {
   height: 13px;
   margin-top: -4.5px;
   border-radius: 50%;
-  background: #eafff0;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, .14), 0 2px 7px rgba(0, 0, 0, .45);
+  background: var(--accent-pale);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14), 0 2px 7px rgba(0, 0, 0, .45);
 }
 
 .tb-range:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(74, 222, 128, .28), 0 2px 7px rgba(0, 0, 0, .45);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .28), 0 2px 7px rgba(0, 0, 0, .45);
 }
 
 .tb-quick-foot {
@@ -2773,8 +2864,8 @@ button.tb-slider-icon:hover {
   place-items: center;
   font-size: 9px;
   font-weight: 600;
-  color: rgba(134, 239, 172, .82);
-  background: rgba(74, 222, 128, .12);
+  color: rgba(var(--accent-soft-rgb), .82);
+  background: rgba(var(--accent-rgb), .12);
 }
 
 .tb-wpanel-x {
@@ -3112,11 +3203,11 @@ button.tb-slider-icon:hover {
 }
 
 .music-widget:hover {
-  border-color: rgba(74, 222, 128, .18);
+  border-color: rgba(var(--accent-rgb), .18);
 }
 
 .music-widget:focus-visible {
-  outline: 2px solid rgba(74, 222, 128, .5);
+  outline: 2px solid rgba(var(--accent-rgb), .5);
   outline-offset: 2px;
 }
 
@@ -3172,7 +3263,7 @@ button.tb-slider-icon:hover {
 
 .mw-live.playing {
   background: var(--accent);
-  box-shadow: 0 0 8px rgba(74, 222, 128, .7);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .7);
   animation: livePulse 2.4s ease-in-out infinite;
 }
 
@@ -3204,7 +3295,7 @@ button.tb-slider-icon:hover {
 
 .mw-kicker i.playing {
   background: var(--accent);
-  box-shadow: 0 0 6px rgba(74, 222, 128, .55);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), .55);
 }
 
 .mw-title {
@@ -3238,7 +3329,7 @@ button.tb-slider-icon:hover {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-deep), var(--accent-soft));
-  box-shadow: 0 0 8px rgba(74, 222, 128, .35);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .35);
   transition: width .4s linear;
 }
 
@@ -3268,7 +3359,7 @@ button.tb-slider-icon:hover {
 .media-controls.compact .play {
   width: 36px;
   height: 36px;
-  box-shadow: 0 6px 16px rgba(34, 197, 94, .3);
+  box-shadow: 0 6px 16px rgba(var(--accent-deep-rgb), .3);
 }
 
 .media-controls.compact .play svg {
@@ -3317,7 +3408,7 @@ button.tb-slider-icon:hover {
 
 .tb-start:hover {
   background: rgba(255, 255, 255, .07);
-  color: #d1fae5;
+  color: var(--accent-soft);
 }
 
 .tb-start svg {
@@ -3551,7 +3642,7 @@ button.tb-slider-icon:hover {
   font-size: 10px;
   font-weight: 700;
   color: rgba(255, 255, 255, .7);
-  background: rgba(74, 222, 128, .14);
+  background: rgba(var(--accent-rgb), .14);
 }
 
 /* превью окон (Aero peek) */
@@ -3619,8 +3710,8 @@ button.tb-slider-icon:hover {
   place-items: center;
   font-size: 9px;
   font-weight: 600;
-  color: rgba(134, 239, 172, .82);
-  background: rgba(74, 222, 128, .12);
+  color: rgba(var(--accent-soft-rgb), .82);
+  background: rgba(var(--accent-rgb), .12);
 }
 
 .tb-preview-list {
@@ -3659,7 +3750,7 @@ button.tb-slider-icon:hover {
 
 .tb-preview-win:hover {
   background: rgba(255, 255, 255, .07);
-  border-color: rgba(74, 222, 128, .3);
+  border-color: rgba(var(--accent-rgb), .3);
 }
 
 .tb-preview-shot {
@@ -3856,10 +3947,10 @@ button.tb-slider-icon:hover {
 }
 
 .tb-cal-day.today {
-  background: rgba(74, 222, 128, .2);
+  background: rgba(var(--accent-rgb), .2);
   color: var(--accent-soft);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(74, 222, 128, .34);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .34);
 }
 
 .tb-cal-foot {
@@ -3881,7 +3972,7 @@ button.tb-slider-icon:hover {
   padding: 6px 10px;
   border: 0;
   border-radius: 8px;
-  background: rgba(74, 222, 128, .14);
+  background: rgba(var(--accent-rgb), .14);
   color: var(--accent-soft);
   font: inherit;
   font-size: 10.5px;
@@ -3890,7 +3981,7 @@ button.tb-slider-icon:hover {
 }
 
 .tb-cal-foot button:hover {
-  background: rgba(74, 222, 128, .24);
+  background: rgba(var(--accent-rgb), .24);
 }
 
 /* ================================================================== */
@@ -3935,8 +4026,8 @@ button.tb-slider-icon:hover {
   place-items: center;
   font-size: 10px;
   font-weight: 600;
-  color: rgba(134, 239, 172, .86);
-  background: rgba(74, 222, 128, .14);
+  color: rgba(var(--accent-soft-rgb), .86);
+  background: rgba(var(--accent-rgb), .14);
 }
 
 .tv-close {
@@ -4002,7 +4093,7 @@ button.tb-slider-icon:hover {
 }
 
 .tv-card:hover {
-  border-color: rgba(74, 222, 128, .38);
+  border-color: rgba(var(--accent-rgb), .38);
   background: linear-gradient(180deg, rgba(34, 37, 43, .9), rgba(14, 15, 19, .94));
 }
 
@@ -4141,7 +4232,7 @@ button.tb-slider-icon:hover {
   padding: 8px 12px;
   border: 0;
   border-radius: 10px;
-  background: rgba(74, 222, 128, .14);
+  background: rgba(var(--accent-rgb), .14);
   color: var(--accent-soft);
   font: inherit;
   font-size: 11.5px;
@@ -4151,7 +4242,7 @@ button.tb-slider-icon:hover {
 }
 
 .tv-apps:hover {
-  background: rgba(74, 222, 128, .24);
+  background: rgba(var(--accent-rgb), .24);
 }
 
 .tv-apps svg {
@@ -4294,9 +4385,9 @@ button.tb-slider-icon:hover {
   place-items: center;
   font-size: 13px;
   font-weight: 700;
-  color: #07120a;
-  background: radial-gradient(120% 120% at 30% 20%, #86efac, #22c55e 72%);
-  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+  color: var(--accent-ink);
+  background: radial-gradient(120% 120% at 30% 20%, var(--accent-soft), var(--accent-deep) 72%);
+  box-shadow: 0 4px 12px rgba(var(--accent-deep-rgb), 0.3);
 }
 
 /* пульс входящего звонка */
@@ -4308,8 +4399,8 @@ button.tb-slider-icon:hover {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: #4ade80;
-  background: rgba(74, 222, 128, 0.16);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .act-pulse-ring::after {
@@ -4317,7 +4408,7 @@ button.tb-slider-icon:hover {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(74, 222, 128, 0.6);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.6);
   animation: actPulse 1.6s ease-out infinite;
 }
 
@@ -4374,7 +4465,7 @@ button.tb-slider-icon:hover {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: #4ade80;
+  background: var(--accent);
   transition: width 0.4s ease;
 }
 
@@ -4564,7 +4655,7 @@ button.tb-slider-icon:hover {
 .act-btn.primary {
   background: var(--a);
   border-color: transparent;
-  color: #07120a;
+  color: var(--accent-ink);
   font-weight: 650;
   box-shadow: 0 8px 20px color-mix(in srgb, var(--a) 32%, transparent);
 }
@@ -4600,7 +4691,7 @@ button.tb-slider-icon:hover {
 .act-round.active {
   background: var(--a);
   border-color: transparent;
-  color: #07120a;
+  color: var(--accent-ink);
 }
 .act-round.active:hover { background: color-mix(in srgb, var(--a) 88%, #fff 12%); }
 .act-round.off {

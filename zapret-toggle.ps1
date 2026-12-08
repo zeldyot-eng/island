@@ -85,8 +85,23 @@ if ($target -notin @('on', 'off')) {
 Log ('run; target=' + $target + '; winws=' + (WinwsCount))
 
 # Locate the bat without embedding Cyrillic literals (matched with wildcards).
-$pattern = Join-Path $env:USERPROFILE 'OneDrive\*\*\*\general (ALT10).bat'
-$bat = (Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+$bat = $null
+foreach ($root in @(
+  (Join-Path $env:USERPROFILE 'OneDrive'),
+  (Join-Path $env:USERPROFILE 'Documents'),
+  (Join-Path $env:USERPROFILE 'Desktop')
+)) {
+  if (-not (Test-Path -LiteralPath $root)) { continue }
+  $found = Get-ChildItem -LiteralPath $root -Filter 'general (ALT10).bat' -File -Recurse -Depth 5 -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if ($found) { $bat = $found.FullName; break }
+}
+
+# Fallback for the legacy OneDrive layout.
+if (-not $bat) {
+  $pattern = Join-Path $env:USERPROFILE 'OneDrive\*\*\*\general (ALT10).bat'
+  $bat = (Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+}
 
 if ($target -eq 'off') {
   if ((WinwsCount) -gt 0 -or (BatLaunchers).Count -gt 0) {

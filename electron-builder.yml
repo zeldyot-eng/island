@@ -21,11 +21,16 @@ win:
         - x64
   icon: build/icon.png
 nsis:
-  oneClick: true
+  oneClick: false
   perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Остров
   runAfterFinish: true
-  artifactName: "Island-Setup-${version}.exe"
+  installerLanguages:
+    - ru_RU
+    - en_US
+  artifactName: "Island-Setup-${version}.${ext}"

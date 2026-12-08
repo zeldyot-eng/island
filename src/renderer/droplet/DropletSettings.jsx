@@ -1,4 +1,5 @@
 import { DEFAULT_DROPLET_SETTINGS } from '../api';
+import { THEMES, applyTheme } from '../theme';
 
 /* Настройки капельки внутри меню «Пуск». */
 function Switch({ checked, onChange, label }) {
@@ -20,6 +21,15 @@ export function DropletSettings({ droplet }) {
   const settings = droplet?.settings || { ...DEFAULT_DROPLET_SETTINGS };
   const update = droplet?.updateSettings || (() => {});
   const circleMode = settings.autoDetach !== false;
+  const theme = settings.theme || 'green';
+
+  /* Тему применяем сразу, не дожидаясь ответа main: перекраска должна
+   * быть мгновенной. Сохранение в droplet.json всё равно придёт следом. */
+  const chooseTheme = (id) => {
+    if (id === theme) return;
+    applyTheme(id);
+    update({ theme: id });
+  };
 
   /* Режим — это и есть autoDetach: «большой остров» его выключает,
    * «остров + круг» включает. Main при выключении сразу втягивает
@@ -31,6 +41,29 @@ export function DropletSettings({ droplet }) {
 
   return (
     <div className="settings-panel">
+      <div className="settings-title">Внешний вид</div>
+
+      <div className="theme-row">
+        <div className="lbl">
+          <b>Цвет интерфейса</b>
+          <span>Акцент острова, плеера и меню</span>
+        </div>
+        <div className="theme-opts" role="group" aria-label="Цвет интерфейса">
+          {THEMES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`theme-opt ${theme === option.id ? 'active' : ''}`}
+              style={{ '--swatch': option.accent }}
+              aria-label={option.name}
+              aria-pressed={theme === option.id}
+              title={option.name}
+              onClick={() => chooseTheme(option.id)}
+            />
+          ))}
+        </div>
+      </div>
+
       <div className="settings-title">Оболочка Windows</div>
 
       <div className="drop-row">

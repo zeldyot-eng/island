@@ -1,6 +1,6 @@
 {
   "name": "dynamic-island-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Dynamic Island overlay for Windows",
   "main": "main.js",
   "scripts": {

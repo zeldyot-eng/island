@@ -15,6 +15,21 @@ if (app.isPackaged) {
   } catch {}
 }
 
+/* Аварийный лог: если приложение падает на чужом ПК, пользователь может
+ * прислать %APPDATA%\dynamic-island-app\crash.log. */
+function logCrash(tag, detail) {
+  try {
+    const file = path.join(app.getPath('userData'), 'crash.log');
+    try { if (fs.statSync(file).size > 1024 * 1024) fs.truncateSync(file, 0); } catch {}
+    const line = new Date().toISOString() + ' ' + tag + ': ' +
+      (detail && detail.stack ? detail.stack : String(detail)) + '\r\n';
+    fs.appendFileSync(file, line);
+  } catch {}
+}
+
+process.on('uncaughtException', (err) => logCrash('uncaughtException', err));
+process.on('unhandledRejection', (err) => logCrash('unhandledRejection', err));
+
 const { MediaService } = require('./src/main/mediaService');
 const { DropletService, DEFAULT_SETTINGS } = require('./src/main/dropletService');
 const { ActivityService } = require('./src/main/activityService');
@@ -53,8 +68,8 @@ const TOOL_BUNDLED = path.join(__dirname, 'media', 'audiotool.exe');
 const TOOL_COMPILED = path.join(app.getPath('userData'), 'audiotool.exe');
 
 const CSC_CANDIDATES = [
-  'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
-  'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe'
+  path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+  path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe')
 ];
 
 let toolPromise = null;
@@ -307,8 +322,8 @@ process.on('exit', restoreShellSync);
 const windowIconCache = new Map();
 
 const EDGE_CANDIDATES = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+  path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+  path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe')
 ];
 
 function edgeExecutable() {
@@ -553,7 +568,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const START_DIRS = [
   path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-  path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+  path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
 ];
 
 function collectShortcuts(dir) {
@@ -663,8 +678,8 @@ function shortcutInfo(file) {
 }
 
 const STEAM_CANDIDATES = [
-  'C:\\Program Files (x86)\\Steam\\Steam.exe',
-  'C:\\Program Files\\Steam\\Steam.exe'
+  path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Steam', 'Steam.exe'),
+  path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Steam', 'Steam.exe')
 ];
 
 let steamIconPromise = null;
@@ -856,7 +871,7 @@ async function recentForApp(exe) {
   const want = String(exe || '').toLowerCase();
   if (!want) return [];
 
-  const recentDir = path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Recent');
+  const recentDir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Recent');
   let entries = [];
   try {
     entries = fs.readdirSync(recentDir, { withFileTypes: true });
@@ -938,7 +953,7 @@ async function addIcons(records, concurrency = 8) {
 }
 
 async function getRecents() {
-  const recentDir = path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Recent');
+  const recentDir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Recent');
   let entries = [];
 
   try {
@@ -1733,6 +1748,7 @@ function createWindow() {
   let rendererReloads = 0;
 
   win.webContents.on('render-process-gone', (_event, details) => {
+    logCrash('render-process-gone', details.reason + ' exit=' + details.exitCode);
     if (details.reason === 'clean-exit' || rendererReloads >= 3) return;
     rendererReloads += 1;
 
@@ -1892,6 +1908,10 @@ if (!app.requestSingleInstanceLock()) {
     screen.on('display-metrics-changed', reposition);
     screen.on('display-added', reposition);
     screen.on('display-removed', reposition);
+  });
+
+  app.on('child-process-gone', (_event, details) => {
+    logCrash('child-process-gone', details.type + ' ' + details.reason + ' exit=' + details.exitCode);
   });
 
   app.on('will-quit', () => {
@@ -2277,15 +2297,53 @@ ipcMain.handle('recent:open', async (event, file) => {
  * не может его остановить (Access denied). Тумблер дёргает заранее
  * зарегистрированную задачу IslandZapretToggle, которая выполняет
  * zapret-toggle.ps1 с повышенными правами — без UAC и без окон. */
-const ZAPRET_BAT = path.join(
-  os.homedir(), 'OneDrive', 'Документы', 'весь рабочий стол', 'запрет новий', 'general (ALT10).bat'
-);
 const ZAPRET_TASK = 'IslandZapretToggle';
 
 /* Желаемое состояние («on»/«off») helper читает из этого файла. Так тумблер
  * идемпотентен: повторный запуск задачи не «перещёлкивает» winws обратно,
  * а доводит его до нужного состояния. */
 const ZAPRET_TARGET = path.join(os.tmpdir(), 'island-zapret-target.txt');
+
+/* Тумблер «Запрет» нужен только там, где лежит сам запрет. Ищем
+ * general (ALT10).bat в OneDrive/Документах пользователя; на чужих ПК
+ * ничего не находим — и кнопка просто не показывается. */
+let zapretBatCache;
+
+function findZapretBat() {
+  if (zapretBatCache !== undefined) return zapretBatCache;
+
+  const wanted = 'general (ALT10).bat';
+  const walk = (dir, depth) => {
+    if (depth <= 0) return null;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.toLowerCase() === wanted) {
+        return path.join(dir, entry.name);
+      }
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const found = walk(path.join(dir, entry.name), depth - 1);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  const roots = [
+    path.join(os.homedir(), 'OneDrive'),
+    path.join(os.homedir(), 'Documents'),
+    path.join(os.homedir(), 'Desktop')
+  ];
+
+  zapretBatCache = null;
+  for (const root of roots) {
+    const found = walk(root, 5);
+    if (found) { zapretBatCache = found; break; }
+  }
+  return zapretBatCache;
+}
 
 async function winwsRunning() {
   const result = await execFileAsync(
@@ -2296,7 +2354,10 @@ async function winwsRunning() {
   return /winws\.exe/i.test(result.stdout || '');
 }
 
-ipcMain.handle('zapret:status', async () => ({ running: await winwsRunning() }));
+ipcMain.handle('zapret:status', async () => ({
+  running: await winwsRunning(),
+  available: !!findZapretBat()
+}));
 
 /* Клики сериализуем: пока предыдущий тумблер не завершился, следующий ждёт. */
 let zapretQueue = Promise.resolve();
@@ -2308,7 +2369,12 @@ ipcMain.handle('zapret:toggle', () => {
 });
 
 async function toggleZapret() {
+  const bat = findZapretBat();
   const before = await winwsRunning();
+
+  // На чужих ПК запрета нет — тумблеру нечего включать.
+  if (!bat && !before) return { ok: false, running: false, available: false };
+
   const target = before ? 'off' : 'on';
 
   try {
@@ -2333,9 +2399,9 @@ async function toggleZapret() {
         triggered = await execFileAsync('taskkill.exe', ['/IM', 'winws.exe', '/F'], {
           windowsHide: true, encoding: 'utf8', timeout: 6000
         });
-      } else if (fs.existsSync(ZAPRET_BAT)) {
-        const child = spawn('cmd.exe', ['/c', `"${ZAPRET_BAT}"`], {
-          cwd: path.dirname(ZAPRET_BAT),
+      } else if (bat && fs.existsSync(bat)) {
+        const child = spawn('cmd.exe', ['/c', `"${bat}"`], {
+          cwd: path.dirname(bat),
           detached: true,
           stdio: 'ignore',
           windowsVerbatimArguments: true
@@ -2373,6 +2439,7 @@ async function toggleZapret() {
  * чтобы тумблер продолжал работать без UAC при каждом клике. */
 async function ensureZapretTask() {
   if (!app.isPackaged) return;
+  if (!findZapretBat()) return;
   const helper = path.join(__dirname, 'zapret-toggle.ps1');
   const register = path.join(__dirname, 'zapret-task-register.ps1');
   if (!fs.existsSync(helper) || !fs.existsSync(register)) return;

@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 /* ------------------------------------------------------------------ */
 
 const ACCENTS = {
-  call: '#4ade80',
+  call: 'var(--accent)',
   download: '#60a5fa',
   record: '#f87171',
   game: '#a78bfa',
@@ -493,7 +493,7 @@ function Expanded({ a, onClose, onOpenLauncher, onAction }) {
 export function ActivityView({ activity, expanded, onClose, onOpenLauncher, onAction }) {
   if (!activity) return null;
 
-  const accent = ACCENTS[activity.type] || '#4ade80';
+  const accent = ACCENTS[activity.type] || 'var(--accent)';
 
   return (
     <motion.div

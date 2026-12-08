@@ -78,29 +78,48 @@ export function LauncherView({
   const [selected, setSelected] = useState(0);
 
   /* «Запрет» — фоновый winws. Держим состояние вкл/выкл и опрашиваем его,
-   * пока лаунчер открыт, чтобы кнопка всегда отражала реальность. */
-  const [zapret, setZapret] = useState({ running: false, busy: false });
+   * пока лаунчер открыт, чтобы кнопка всегда отражала реальность.
+   * На ПК без zapret (нет general (ALT10).bat) плитка не показывается. */
+  const [zapret, setZapret] = useState({ running: false, available: null, busy: false });
 
   useEffect(() => {
     let alive = true;
+    let timer = null;
+
     const refresh = async () => {
       try {
         const res = await islandAPI.zapretStatus();
-        if (alive) setZapret((z) => (z.busy ? z : { ...z, running: !!res?.running }));
+        if (!alive) return;
+
+        const available = res?.available !== false;
+        setZapret((z) => (z.busy ? z : { ...z, running: !!res?.running, available }));
+
+        // Нет zapret — опрос не нужен, кнопки всё равно не будет.
+        if (!available && timer) {
+          clearInterval(timer);
+          timer = null;
+        }
       } catch {}
     };
+
     refresh();
-    const timer = setInterval(refresh, 3000);
-    return () => { alive = false; clearInterval(timer); };
+    timer = setInterval(refresh, 3000);
+
+    return () => { alive = false; if (timer) clearInterval(timer); };
   }, []);
 
   const toggleZapret = async () => {
-    if (zapret.busy) return;
+    if (zapret.busy || zapret.available === false) return;
     onHold?.(12000);
     setZapret((z) => ({ ...z, busy: true }));
     try {
       const res = await islandAPI.zapretToggle();
-      setZapret({ running: !!res?.running, busy: false });
+      setZapret((z) => ({
+        ...z,
+        running: !!res?.running,
+        available: res?.available === false ? false : z.available,
+        busy: false
+      }));
     } catch {
       setZapret((z) => ({ ...z, busy: false }));
     }
@@ -305,25 +324,27 @@ export function LauncherView({
 
             {loaded ? (
               <div className="tiles">
-                <button
-                  className={`tile tile-zapret ${zapret.running ? 'on' : ''} ${zapret.busy ? 'busy' : ''}`}
-                  type="button"
-                  title={zapret.running ? 'Выключить «запрет»' : 'Включить «запрет»'}
-                  aria-label={zapret.running ? 'Выключить запрет' : 'Включить запрет'}
-                  aria-pressed={zapret.running}
-                  onClick={toggleZapret}
-                >
-                  <span className="ico zapret-ico">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 3l7 3v5.2c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z" />
-                      {zapret.running
-                        ? <path d="M9 12.2l2 2 4-4.2" />
-                        : <path d="M12 8v4.6M12 15.8h.01" />}
-                    </svg>
-                    <i className="zapret-dot" aria-hidden="true" />
-                  </span>
-                  <span className="nm">Запрет</span>
-                </button>
+                {zapret.available !== false && (
+                  <button
+                    className={`tile tile-zapret ${zapret.running ? 'on' : ''} ${zapret.busy ? 'busy' : ''}`}
+                    type="button"
+                    title={zapret.running ? 'Выключить «запрет»' : 'Включить «запрет»'}
+                    aria-label={zapret.running ? 'Выключить запрет' : 'Включить запрет'}
+                    aria-pressed={zapret.running}
+                    onClick={toggleZapret}
+                  >
+                    <span className="ico zapret-ico">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3l7 3v5.2c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z" />
+                        {zapret.running
+                          ? <path d="M9 12.2l2 2 4-4.2" />
+                          : <path d="M12 8v4.6M12 15.8h.01" />}
+                      </svg>
+                      <i className="zapret-dot" aria-hidden="true" />
+                    </span>
+                    <span className="nm">Запрет</span>
+                  </button>
+                )}
                 {pinned.map((app) => (
                   <button
                     className="tile"

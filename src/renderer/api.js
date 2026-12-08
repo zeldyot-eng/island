@@ -30,7 +30,8 @@ export const DEFAULT_DROPLET_SETTINGS = {
   ignoreFullscreen: false,
   ignoreAds: false,
   autoHideTaskbar: true,
-  hideDesktopIcons: true
+  hideDesktopIcons: true,
+  theme: 'green'
 };
 
 export const islandAPI = {

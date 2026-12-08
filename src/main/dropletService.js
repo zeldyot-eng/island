@@ -33,8 +33,12 @@ const DEFAULT_SETTINGS = {
   ignoreAds: false,
   // Панель задач — настоящая, но по умолчанию автоскрывается.
   autoHideTaskbar: true,
-  hideDesktopIcons: true
+  hideDesktopIcons: true,
+  // Акцентная тема острова: green | purple | orange.
+  theme: 'green'
 };
+
+const ACCENT_THEMES = new Set(['green', 'purple', 'orange']);
 
 const PAUSE_ATTACH_MS = 10000;
 const ISLAND_GAP = 8;              // зазор между островом и кругом
@@ -113,6 +117,9 @@ class DropletService {
         }
         if (typeof settings.hideDesktopIcons === 'boolean') {
           this.settings.hideDesktopIcons = settings.hideDesktopIcons;
+        }
+        if (typeof settings.theme === 'string' && ACCENT_THEMES.has(settings.theme)) {
+          this.settings.theme = settings.theme;
         }
       }
     } catch {
@@ -241,6 +248,9 @@ class DropletService {
     }
     if (typeof patch.hideDesktopIcons === 'boolean') {
       this.settings.hideDesktopIcons = patch.hideDesktopIcons;
+    }
+    if (typeof patch.theme === 'string' && ACCENT_THEMES.has(patch.theme)) {
+      this.settings.theme = patch.theme;
     }
 
     this.save();
