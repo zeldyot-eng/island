@@ -12,7 +12,8 @@ export const SIZES = {
   mediaCollapsed: { width: 344, height: 50, radius: 999 },
   mediaExpanded: { width: 424, height: 600, radius: 24 },
   launcher: { width: 640, height: 504, radius: 18 },
-  activityCollapsed: { width: 330, height: 50, radius: 999 }
+  activityCollapsed: { width: 330, height: 50, radius: 999 },
+  updateCollapsed: { width: 320, height: 50, radius: 999 }
 };
 
 /* Развёрнутая карточка активности: высота зависит от типа. */

@@ -1,5 +1,9 @@
 appId: com.zeldt.island
 productName: Island
+publish:
+  provider: github
+  owner: zeldyot-eng
+  repo: island
 directories:
   output: release
   buildResources: build

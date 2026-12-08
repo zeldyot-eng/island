@@ -30,9 +30,10 @@ function logCrash(tag, detail) {
 process.on('uncaughtException', (err) => logCrash('uncaughtException', err));
 process.on('unhandledRejection', (err) => logCrash('unhandledRejection', err));
 
-const { MediaService } = require('./src/main/mediaService');
+const { MediaService, buildTrackUrl } = require('./src/main/mediaService');
 const { DropletService, DEFAULT_SETTINGS } = require('./src/main/dropletService');
 const { ActivityService } = require('./src/main/activityService');
+const { UpdateService } = require('./src/main/updateService');
 
 const ISLAND_DEMO = process.env.ISLAND_DEMO === '1';
 
@@ -167,12 +168,13 @@ function parseToolStatus(stdout) {
 /*  можно скрыть тумблером — это делает команда shell (режим панели 2).*/
 /* ------------------------------------------------------------------ */
 
-let shellDesired = { autoHide: true, icons: false };
+let shellDesired = { autoHide: true, icons: false, align: 'center' };
 let shellIconsOwned = false;        // значки скрыли мы — вернём при выходе
 let shellAppliedOnce = false;       // первое применение — принудительно
 let shellTimer = null;
 let shellQueue = Promise.resolve();
 let centerChild = null;             // процесс непрерывного центрирования
+let centerMode = null;              // текущий режим цикла: center | left
 
 function shellToolPath() {
   if (fs.existsSync(TOOL_BUNDLED)) return TOOL_BUNDLED;
@@ -184,23 +186,33 @@ function taskbarStateFile() {
   return path.join(app.getPath('userData'), 'taskbar-state.txt');
 }
 
-/* Непрерывное центрирование значков: отдельный лёгкий процесс, который
- * каждые ~200 мс переставляет группу иконок по центру. Так значки
- * остаются на месте, когда открываются и закрываются окна. */
-function startCenterLoop() {
-  if (centerChild && !centerChild.killed) return;
+/* Непрерывное выравнивание значков: отдельный лёгкий процесс, который
+ * каждые ~200 мс переставляет группу иконок по центру (или возвращает
+ * к левому краю). Так значки остаются на месте, когда открываются и
+ * закрываются окна. Режим задаётся настройкой taskbarAlign. */
+function startCenterLoop(mode) {
+  const target = mode === 'left' ? 'left' : 'center';
+
+  // Уже крутим нужный режим — ничего не трогаем.
+  if (centerChild && !centerChild.killed && centerMode === target) return;
+
+  // Режим сменился — перезапускаем процесс с новым аргументом.
+  stopCenterLoop();
+
   const tool = shellToolPath();
   if (!tool) return;
 
   try {
-    centerChild = spawn(tool, ['centerloop'], {
+    centerChild = spawn(tool, ['centerloop', target], {
       windowsHide: true,
       stdio: 'ignore'
     });
-    centerChild.on('exit', () => { centerChild = null; });
-    centerChild.on('error', () => { centerChild = null; });
+    centerMode = target;
+    centerChild.on('exit', () => { centerChild = null; centerMode = null; });
+    centerChild.on('error', () => { centerChild = null; centerMode = null; });
   } catch {
     centerChild = null;
+    centerMode = null;
   }
 }
 
@@ -208,6 +220,7 @@ function stopCenterLoop() {
   if (!centerChild) return;
   try { centerChild.kill(); } catch {}
   centerChild = null;
+  centerMode = null;
 }
 
 /* Применяем настройки оболочки: панель задач всегда настоящая и видимая,
@@ -215,7 +228,8 @@ function stopCenterLoop() {
 async function applyShellState(settings) {
   const desired = {
     autoHide: !(settings && settings.autoHideTaskbar === false),
-    icons: !!(settings && settings.hideDesktopIcons)
+    icons: !!(settings && settings.hideDesktopIcons),
+    align: settings && settings.taskbarAlign === 'left' ? 'left' : 'center'
   };
 
   const stateFile = taskbarStateFile();
@@ -245,7 +259,7 @@ async function applyShellState(settings) {
   shellIconsOwned = desired.icons;
 
   shellAppliedOnce = true;
-  startCenterLoop();
+  startCenterLoop(desired.align);
   startShellWatchdog();
 }
 
@@ -264,7 +278,7 @@ function startShellWatchdog() {
   // слетают автоскрытие и конфиг кнопок. Проверяем редко, чтобы не гонять
   // лишние процессы (центрирование и так держит отдельный centerloop).
   shellTimer = setInterval(() => {
-    if (!shellDesired.autoHide && !shellDesired.icons) {
+    if (!shellDesired.autoHide && !shellDesired.icons && shellDesired.align === 'left') {
       stopShellWatchdog();
       return;
     }
@@ -273,7 +287,7 @@ function startShellWatchdog() {
     runTool(['taskbar-config'], 7000).catch(() => {});
     runTool(['taskbar-autohide', shellDesired.autoHide ? '1' : '0', stateFile], 7000).catch(() => {});
     runTool(['shell', '2', shellDesired.icons ? '1' : '0', stateFile], 7000).catch(() => {});
-    startCenterLoop();
+    startCenterLoop(shellDesired.align);
   }, 30000);
 }
 
@@ -312,7 +326,7 @@ function restoreShellSync() {
   }
 
   shellIconsOwned = false;
-  shellDesired = { autoHide: true, icons: false };
+  shellDesired = { autoHide: true, icons: false, align: 'center' };
   stopShellWatchdog();
 }
 
@@ -503,6 +517,7 @@ let taskbarClosed = new Map();      // hwnd, закрытые явно (не д�
 let mediaService = null;
 let dropletService = null;
 let activityService = null;
+let updateService = null;
 let islandHidden = false;
 let gameMode = false;              // активно полноэкранное приложение (игра/видео)
 let manualHidden = false;          // остров скрыт вручную (Ctrl+Alt+I)
@@ -1806,6 +1821,10 @@ function createWindow() {
       activityService.stop();
       activityService = null;
     }
+    if (updateService) {
+      updateService.destroy();
+      updateService = null;
+    }
   });
 
   startCursorLoop();
@@ -1849,6 +1868,13 @@ function createWindow() {
     }
   });
   activityService.start();
+
+  // Автообновление: показываем прогресс прямо в свёрнутом острове.
+  updateService = new UpdateService({
+    app,
+    webContents: () => (win && !win.isDestroyed() ? win.webContents : null)
+  });
+  updateService.init();
 
   /* Музыка могла играть на момент прошлого выхода: mediaService уже
    * восстановил последнее состояние из файла. Передаём его капельке,
@@ -1903,7 +1929,7 @@ if (!app.requestSingleInstanceLock()) {
 
     const reposition = () => {
       if (win && !win.isDestroyed()) win.setBounds(centerOnScreen());
-      runTool(['center'], 4000).catch(() => {});
+      runTool(['center', shellDesired.align || 'center'], 4000).catch(() => {});
     };
     screen.on('display-metrics-changed', reposition);
     screen.on('display-added', reposition);
@@ -1938,6 +1964,10 @@ if (!app.requestSingleInstanceLock()) {
       dropletService = null;
     }
     if (mediaService) mediaService.stop();
+    if (updateService) {
+      updateService.destroy();
+      updateService = null;
+    }
   });
   app.on('window-all-closed', () => app.quit());
 }
@@ -2041,6 +2071,39 @@ ipcMain.handle('media:get', () => {
 
 ipcMain.on('media:control', (event, action, value) => {
   if (mediaService) mediaService.control(action, value);
+});
+
+/* «Открыть трек на площадке»: собираем search-URL текущего источника и
+ * открываем в системном браузере. Пользователь лайкает вручную. */
+ipcMain.handle('media:open-track', async () => {
+  if (!mediaService) return false;
+  const { state } = mediaService.getSnapshot();
+  const url = buildTrackUrl(state);
+  if (!url) return false;
+  try {
+    await shell.openExternal(url);
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+/* --------------------------- обновления --------------------------- */
+
+ipcMain.handle('upd:version', () => app.getVersion());
+
+ipcMain.handle('update:get', () => {
+  if (updateService) return updateService.snapshot();
+  return { status: 'idle', version: '', currentVersion: app.getVersion(), percent: 0 };
+});
+
+ipcMain.handle('update:check', async () => {
+  if (!updateService) return { ok: false };
+  return updateService.check(true);
+});
+
+ipcMain.handle('update:install', () => {
+  return updateService ? updateService.install() : false;
 });
 
 /* ----------------------- живые активности ------------------------ */

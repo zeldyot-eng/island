@@ -4998,4 +4998,228 @@ button.tb-slider-icon:hover {
   .act-rec-dot { animation: none !important; }
 }
 
+/* ================================================================== */
+/*  Автообновление: пилюля в свёрнутом острове + карточка в настройках */
+/* ================================================================== */
+
+/* Свёрнутый вид обновления — та же геометрия, что у мини-плеера. */
+.upd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+.upd-badge {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), .14);
+  color: var(--accent-soft);
+}
+
+.upd.done .upd-badge {
+  background: rgba(var(--accent-rgb), .22);
+  color: var(--accent);
+}
+
+.upd-badge svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upd-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upd-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: rgba(255, 255, 255, .9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upd-bar {
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .1);
+  overflow: hidden;
+}
+
+.upd-bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-soft));
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .5);
+  transition: width .35s ease;
+}
+
+.upd-bar .fill.pulse {
+  animation: updGlow 1.5s ease-in-out infinite;
+}
+
+@keyframes updGlow {
+  0%, 100% { opacity: .5; }
+  50% { opacity: 1; }
+}
+
+.upd-pct {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, .55);
+}
+
+.upd-cta {
+  flex: none;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(var(--accent-rgb), .2);
+  color: var(--accent-soft);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s;
+}
+
+.upd-cta:hover {
+  background: rgba(var(--accent-rgb), .32);
+}
+
+/* Кнопка «лайк» (открыть трек на площадке) в панели управления. */
+.controls-wrap {
+  position: relative;
+}
+
+.like-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: rgba(255, 255, 255, .5);
+  cursor: pointer;
+  transition: color .18s, background .18s, transform .18s;
+}
+
+.like-btn:hover {
+  color: #f472b6;
+  background: rgba(244, 114, 182, .13);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.like-btn:active {
+  transform: translateY(-50%) scale(.94);
+}
+
+.like-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Карточка обновлений в настройках. */
+.update-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .055);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .032);
+}
+
+.update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.update-head .lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.update-head .lbl b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .86);
+}
+
+.update-head .lbl span {
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, .34);
+}
+
+.update-state {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .25);
+}
+
+.update-state.checking,
+.update-state.downloading {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), .6);
+  animation: updGlow 1.3s ease-in-out infinite;
+}
+
+.update-state.downloaded { background: var(--accent); }
+.update-state.current { background: #4ade80; }
+.update-state.error { background: #f87171; }
+
+.update-status {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, .5);
+}
+
+.update-error {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #f8a8a8;
+  word-break: break-word;
+}
+
+.update-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+
 

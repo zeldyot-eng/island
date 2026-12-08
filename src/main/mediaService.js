@@ -57,6 +57,33 @@ function sourceLabel(appId) {
   return base || 'Система';
 }
 
+/* Ссылка «открыть трек на площадке»: собираем search-URL текущего
+ * источника, чтобы пользователь мог лайкнуть трек вручную. Для плееров
+ * без публичной ссылки (VLC, локальные файлы, браузеры) — YouTube. */
+function buildTrackUrl(state) {
+  if (!state) return null;
+
+  const title = String(state.title || '').trim();
+  const artist = String(state.artist || '').trim();
+  if (!title && !artist) return null;
+
+  const query = [artist, title].filter(Boolean).join(' ').trim();
+  const q = encodeURIComponent(query);
+  const id = String(state.appId || '').toLowerCase();
+
+  if (id.includes('spotify')) return `https://open.spotify.com/search/${q}`;
+  if (id.includes('yandex')) return `https://music.yandex.ru/search?text=${q}`;
+  if (id.includes('apple') || id.includes('itunes')) {
+    return `https://music.apple.com/search?term=${q}`;
+  }
+  if (id.includes('tidal')) return `https://tidal.com/search?q=${q}`;
+  if (id.includes('deezer')) return `https://www.deezer.com/search/${q}`;
+  if (id.includes('soundcloud')) return `https://soundcloud.com/search?q=${q}`;
+
+  // Браузеры, локальные плееры и всё остальное — ищем на YouTube.
+  return `https://www.youtube.com/results?search_query=${q}`;
+}
+
 /* Нормализация строк для нечёткого сравнения результатов iTunes. */
 function normalize(value) {
   return String(value || '')
@@ -668,4 +695,4 @@ async function fetchArtworkDataUrl(title, artist, album) {
   }
 }
 
-module.exports = { MediaService, sourceLabel };
+module.exports = { MediaService, sourceLabel, buildTrackUrl };

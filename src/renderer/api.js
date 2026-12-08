@@ -9,6 +9,7 @@ const taskbar = window.taskbarAPI || {};
 const dock = window.dockAPI || {};
 const taskview = window.taskviewAPI || {};
 const activity = window.activityAPI || {};
+const updater = window.updateAPI || {};
 
 const EMPTY_TASKBAR_STATUS = {
   volume: -1,
@@ -31,6 +32,7 @@ export const DEFAULT_DROPLET_SETTINGS = {
   ignoreAds: false,
   autoHideTaskbar: true,
   hideDesktopIcons: true,
+  taskbarAlign: 'center',
   theme: 'green'
 };
 
@@ -51,6 +53,7 @@ export const islandAPI = {
   zapretReset: island.zapretReset || (async () => ({ ok: false })),
   zapretReveal: island.zapretReveal || (async () => false),
   filePath: island.filePath || (() => ''),
+  version: island.version ? () => island.version() : async () => '',
   systemAction: island.systemAction || noop,
   quit: island.quit || noop,
   setHitbox: island.setHitbox || noop,
@@ -70,6 +73,7 @@ export const islandAPI = {
 export const mediaAPI = {
   getState: media.getState ? () => media.getState() : async () => ({ state: null, artwork: null }),
   control: media.control || noop,
+  openTrack: media.openTrack || (async () => false),
   onState: media.onState || unsubscribe,
   onArtwork: media.onArtwork || unsubscribe
 };
@@ -130,4 +134,15 @@ export const activityAPI = {
   control: activity.control || noop,
   demo: activity.demo || noop,
   onState: activity.onState || unsubscribe
+};
+
+/* Автообновление: статус, запуск проверки и установка. В предпросмотре
+ * (обычный браузер) все методы — заглушки. */
+export const updateAPI = {
+  getState: updater.getState
+    ? () => updater.getState()
+    : async () => ({ status: 'idle', version: '' }),
+  check: updater.check || (async () => ({ ok: false })),
+  install: updater.install || noop,
+  onState: updater.onState || unsubscribe
 };

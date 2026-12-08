@@ -34,11 +34,14 @@ const DEFAULT_SETTINGS = {
   // Панель задач — настоящая, но по умолчанию автоскрывается.
   autoHideTaskbar: true,
   hideDesktopIcons: true,
+  // Выравнивание значков запущенных программ: center | left.
+  taskbarAlign: 'center',
   // Акцентная тема острова: green | purple | orange.
   theme: 'green'
 };
 
 const ACCENT_THEMES = new Set(['green', 'purple', 'orange']);
+const TASKBAR_ALIGN = new Set(['center', 'left']);
 
 const PAUSE_ATTACH_MS = 10000;
 const ISLAND_GAP = 8;              // зазор между островом и кругом
@@ -117,6 +120,9 @@ class DropletService {
         }
         if (typeof settings.hideDesktopIcons === 'boolean') {
           this.settings.hideDesktopIcons = settings.hideDesktopIcons;
+        }
+        if (typeof settings.taskbarAlign === 'string' && TASKBAR_ALIGN.has(settings.taskbarAlign)) {
+          this.settings.taskbarAlign = settings.taskbarAlign;
         }
         if (typeof settings.theme === 'string' && ACCENT_THEMES.has(settings.theme)) {
           this.settings.theme = settings.theme;
@@ -248,6 +254,9 @@ class DropletService {
     }
     if (typeof patch.hideDesktopIcons === 'boolean') {
       this.settings.hideDesktopIcons = patch.hideDesktopIcons;
+    }
+    if (typeof patch.taskbarAlign === 'string' && TASKBAR_ALIGN.has(patch.taskbarAlign)) {
+      this.settings.taskbarAlign = patch.taskbarAlign;
     }
     if (typeof patch.theme === 'string' && ACCENT_THEMES.has(patch.theme)) {
       this.settings.theme = patch.theme;

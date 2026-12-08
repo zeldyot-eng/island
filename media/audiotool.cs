@@ -176,7 +176,8 @@ namespace IslandTool
                         return 0;
 
                     case "center":
-                        ShellCtl.CenterOnce();
+                        ShellCtl.CenterOnce(
+                            args.Length > 1 && args[1] == "left" ? "left" : "center");
                         return 0;
 
                     case "centerreset":
@@ -184,7 +185,8 @@ namespace IslandTool
                         return 0;
 
                     case "centerloop":
-                        ShellCtl.CenterLoop();
+                        ShellCtl.CenterLoop(
+                            args.Length > 1 && args[1] == "left" ? "left" : "center");
                         return 0;
 
                     default:
@@ -952,12 +954,15 @@ namespace IslandTool
             catch { return null; }
         }
 
-        public static void CenterOnce()
+        public static void CenterOnce(string mode)
         {
             IntPtr tray = FindWindow("Shell_TrayWnd", null);
             if (tray == IntPtr.Zero || !IsWindowVisible(tray)) return;
             IntPtr tasklist = FindDesc(tray, "MSTaskListWClass");
             if (tasklist == IntPtr.Zero) return;
+
+            /* «Слева»: возвращаем список кнопок к левому краю, без центрирования. */
+            if (mode == "left") { ResetTasklist(tasklist); return; }
 
             var acc = Acc(tasklist);
             int minL = int.MaxValue, maxR = int.MinValue, buttons = 0;
@@ -1005,6 +1010,8 @@ namespace IslandTool
             POINT pt; pt.X = 0; pt.Y = 0;
             ClientToScreen(parent, ref pt);
             int curY = tl.Top - pt.Y;
+            /* Уже прижат к левому краю — не дёргаем окно каждый тик. */
+            if (tl.Left - pt.X == 0) return;
             SetWindowPos(tasklist, IntPtr.Zero, 0, curY, 0, 0,
                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
@@ -1017,11 +1024,11 @@ namespace IslandTool
             if (tasklist != IntPtr.Zero) ResetTasklist(tasklist);
         }
 
-        public static void CenterLoop()
+        public static void CenterLoop(string mode)
         {
             while (true)
             {
-                try { CenterOnce(); } catch { }
+                try { CenterOnce(mode); } catch { }
                 System.Threading.Thread.Sleep(200);
             }
         }

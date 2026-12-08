@@ -78,6 +78,9 @@ contextBridge.exposeInMainWorld('islandAPI', {
   systemAction: (action) => ipcRenderer.send('system:action', action),
   quit: () => ipcRenderer.send('app:quit'),
 
+  // Версия установленного приложения (для карточки обновлений).
+  version: () => ipcRenderer.invoke('upd:version'),
+
   openLauncher: () => ipcRenderer.send('island:open-launcher'),
 
   setHitbox: (rect) => ipcRenderer.send('island:hitbox', rect),
@@ -153,6 +156,9 @@ contextBridge.exposeInMainWorld('mediaAPI', {
   // play | pause | toggle | next | prev | seek (ms)
   control: (action, value) => ipcRenderer.send('media:control', action, value),
 
+  // Открыть текущий трек на площадке-источнике (для ручного лайка).
+  openTrack: () => ipcRenderer.invoke('media:open-track'),
+
   onState: (callback) => {
     const handler = (_event, state) => callback(state);
     ipcRenderer.on('media:state', handler);
@@ -180,6 +186,23 @@ contextBridge.exposeInMainWorld('activityAPI', {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('activity:state', handler);
     return () => ipcRenderer.removeListener('activity:state', handler);
+  }
+});
+
+contextBridge.exposeInMainWorld('updateAPI', {
+  // Текущий статус обновления: idle/checking/available/downloading/downloaded/current/error.
+  getState: () => ipcRenderer.invoke('update:get'),
+
+  // Проверить вручную (true = показать ошибки пользователю).
+  check: () => ipcRenderer.invoke('update:check'),
+
+  // Установить уже скачанное обновление и перезапуститься.
+  install: () => ipcRenderer.invoke('update:install'),
+
+  onState: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('update:state', handler);
+    return () => ipcRenderer.removeListener('update:state', handler);
   }
 });
 

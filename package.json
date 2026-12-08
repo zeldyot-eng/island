@@ -1,6 +1,6 @@
 {
   "name": "dynamic-island-app",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Dynamic Island overlay for Windows",
   "main": "main.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "electron@33.4.11": true
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "framer-motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

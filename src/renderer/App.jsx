@@ -13,6 +13,8 @@ import { useDetachGesture, useDroplet } from './media/useDroplet';
 import { useIdleBreath } from './media/useIdleBreath';
 import { useMedia } from './media/useMedia';
 import { useClock } from './useClock';
+import { UpdateView } from './update/UpdateView';
+import { isUpdateVisible, useUpdater } from './update/useUpdater';
 
 function ClockCollapsed({ clock }) {
   return (
@@ -52,12 +54,17 @@ export function App() {
   const { state: mediaState, artwork } = useMedia();
   const droplet = useDroplet();
   const { current: activity } = useActivities();
+  const { update, install: installUpdate } = useUpdater();
 
   const hasMedia = !!mediaState;
   const isPlaying = !!mediaState?.isPlaying;
   const dropletActive = droplet.active;
   const isMediaView = expanded && view === 'media' && hasMedia;
   const isActivityView = expanded && view === 'activity' && !!activity;
+  /* Обновление показываем только в свёрнутом острове и только пока есть
+   * что сообщить (доступно / качается / готово). Приоритет — над часами
+   * и мини-плеером, но не над живой активностью. */
+  const showUpdate = !expanded && isUpdateVisible(update.status);
 
   /* Волна «всасывания»: когда капелька вернулась, остров мягко
    * отзывается рябью у правого края — с той же стороны. */
@@ -185,11 +192,13 @@ export function App() {
         : SIZES.launcher
     : activity
       ? SIZES.activityCollapsed
-      : dropletActive
-        ? SIZES.clock
-        : hasMedia
-          ? SIZES.mediaCollapsed
-          : SIZES.clock;
+      : showUpdate
+        ? SIZES.updateCollapsed
+        : dropletActive
+          ? SIZES.clock
+          : hasMedia
+            ? SIZES.mediaCollapsed
+            : SIZES.clock;
 
   /* Режим «отошёл»: сжимаемся в тонкую полоску у самого верха экрана.
    * Не трогаем активную карточку активности и развёрнутый вид. */
@@ -375,6 +384,12 @@ export function App() {
         onClick={() => {
           if (detachGesture.shouldSuppressClick()) return;
           if (expanded) return;
+          if (showUpdate) {
+            // Свёрнутый остров занят обновлением: скачивание не трогаем,
+            // а готовое обновление ставим по клику.
+            if (update.status === 'downloaded') installUpdate();
+            return;
+          }
           if (activity) expand('activity');
           else expand('launcher');
         }}
@@ -424,6 +439,7 @@ export function App() {
                   onOpenLauncher={openLauncher}
                   onControl={control}
                   onSeek={seek}
+                  onOpenTrack={() => mediaAPI.openTrack()}
                 />
               ) : (
                 <LauncherView
@@ -445,6 +461,12 @@ export function App() {
                 activity={activity}
                 expanded={false}
                 onAction={activityAction}
+              />
+            ) : showUpdate ? (
+              <UpdateView
+                key="update"
+                update={update}
+                onInstall={installUpdate}
               />
             ) : dropletActive ? (
               <ClockCollapsed key="clock" clock={clock} />

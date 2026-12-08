@@ -45,6 +45,18 @@ function CloseIcon() {
   );
 }
 
+function HeartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 20.4l-1.3-1.18C6.1 15.1 3 12.28 3 8.8 3 6.05 5.15 4 7.85 4c1.53 0 3.01.71 4.15 1.84C13.14 4.71 14.62 4 16.15 4 18.85 4 21 6.05 21 8.8c0 3.48-3.1 6.3-7.7 10.42L12 20.4z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
 /* Развёрнутый музыкальный вид: крупная обложка на blur-фоне,
  * метаданные, draggable-прогресс и управление. */
 export function ExpandedView({
@@ -53,7 +65,8 @@ export function ExpandedView({
   onClose,
   onOpenLauncher,
   onControl,
-  onSeek
+  onSeek,
+  onOpenTrack
 }) {
   const { position, duration } = useProgress(state);
   const { title, artist, album } = trackLines(state);
@@ -158,6 +171,18 @@ export function ExpandedView({
           onNext={() => onControl?.('next')}
           onPrev={() => onControl?.('prev')}
         />
+        <button
+          type="button"
+          className="like-btn"
+          aria-label="Открыть трек на площадке"
+          title="Открыть на площадке"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenTrack?.();
+          }}
+        >
+          <HeartIcon />
+        </button>
       </motion.div>
 
       <motion.div className="media-foot" variants={item}>

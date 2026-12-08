@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_DROPLET_SETTINGS, islandAPI } from '../api';
+import { DEFAULT_DROPLET_SETTINGS, islandAPI, updateAPI } from '../api';
 import { THEMES, applyTheme } from '../theme';
 
 /* Настройки «Запрета»: выбор файла/папки вручную, сброс и drag&drop.
@@ -148,6 +148,99 @@ function ZapretSettings() {
   );
 }
 
+/* Обновления: текущая версия, проверка и установка. */
+function UpdateSettings() {
+  const [version, setVersion] = useState('');
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+
+    if (islandAPI.version) {
+      islandAPI
+        .version()
+        .then((v) => { if (alive) setVersion(v || ''); })
+        .catch(() => {});
+    }
+
+    updateAPI
+      .getState?.()
+      .then((s) => { if (alive && s) setState(s); })
+      .catch(() => {});
+
+    const unsubscribe = updateAPI.onState((s) => { if (s) setState(s); });
+
+    return () => {
+      alive = false;
+      unsubscribe && unsubscribe();
+    };
+  }, []);
+
+  const status = state?.status || 'idle';
+
+  const label = {
+    idle: 'Проверка ещё не запускалась',
+    checking: 'Проверяем обновления…',
+    available: 'Найдено обновление — начинаем загрузку…',
+    downloading: `Загрузка… ${Math.round(Number(state?.percent) || 0)}%`,
+    downloaded: 'Обновление готово к установке',
+    current: 'У вас последняя версия',
+    error: 'Не удалось проверить обновления'
+  }[status] || 'Автообновление';
+
+  const check = async () => {
+    if (busy) return;
+    setBusy(true);
+    islandAPI.suppressBlur?.(15000);
+    try {
+      await updateAPI.check();
+    } catch {}
+    finally {
+      setBusy(false);
+    }
+  };
+
+  const install = () => updateAPI.install?.();
+
+  const checking = busy || status === 'checking';
+  const downloading = status === 'downloading';
+
+  return (
+    <div className={`update-card ${status}`}>
+      <div className="update-head">
+        <div className="lbl">
+          <b>Обновления</b>
+          <span>{version ? `Установлена версия ${version}` : 'Встроенное автообновление'}</span>
+        </div>
+        <i className="update-state" aria-hidden="true" />
+      </div>
+
+      <div className="update-status">{label}</div>
+
+      {status === 'error' && state?.error && (
+        <div className="update-error">{state.error}</div>
+      )}
+
+      <div className="update-btns">
+        <button
+          type="button"
+          className="chip"
+          disabled={busy || downloading}
+          onClick={check}
+        >
+          {checking ? 'Проверяем…' : 'Проверить обновления'}
+        </button>
+        {status === 'downloaded' && (
+          <button type="button" className="chip active" onClick={install}>
+            Установить и перезапустить
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* Настройки капельки внутри меню «Пуск». */
 function Switch({ checked, onChange, label }) {
   return (
@@ -241,6 +334,29 @@ export function DropletSettings({ droplet }) {
         />
       </div>
 
+      <div className="drop-row">
+        <div className="lbl">
+          <b>Значки панели задач</b>
+          <span>Где расположить кнопки запущенных программ</span>
+        </div>
+        <div className="drop-chips">
+          <button
+            type="button"
+            className={`chip ${settings.taskbarAlign !== 'left' ? 'active' : ''}`}
+            onClick={() => update({ taskbarAlign: 'center' })}
+          >
+            По центру
+          </button>
+          <button
+            type="button"
+            className={`chip ${settings.taskbarAlign === 'left' ? 'active' : ''}`}
+            onClick={() => update({ taskbarAlign: 'left' })}
+          >
+            Слева
+          </button>
+        </div>
+      </div>
+
       <div className="mode-card">
         <div className="lbl">
           <b>Музыка</b>
@@ -328,6 +444,10 @@ export function DropletSettings({ droplet }) {
           </button>
         </div>
       )}
+
+      <div className="settings-title">Обновление</div>
+
+      <UpdateSettings />
     </div>
   );
 }
