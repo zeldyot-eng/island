@@ -30,7 +30,7 @@ function logCrash(tag, detail) {
 process.on('uncaughtException', (err) => logCrash('uncaughtException', err));
 process.on('unhandledRejection', (err) => logCrash('unhandledRejection', err));
 
-const { MediaService, buildTrackUrl } = require('./src/main/mediaService');
+const { MediaService, buildTrackUrl, isYandexSource, buildYandexDeepLink } = require('./src/main/mediaService');
 const { DropletService, DEFAULT_SETTINGS } = require('./src/main/dropletService');
 const { ActivityService } = require('./src/main/activityService');
 const { UpdateService } = require('./src/main/updateService');
@@ -2115,11 +2115,106 @@ ipcMain.on('media:control', (event, action, value) => {
   if (mediaService) mediaService.control(action, value);
 });
 
-/* «Открыть трек на площадке»: собираем search-URL текущего источника и
- * открываем в системном браузере. Пользователь лайкает вручную. */
+/* Обнаружение установленного приложения Яндекс Музыки.
+ *
+ * Порядок: известные пути установки → реестр протокола yandexmusic
+ * (HKCU, затем HKCR). Возвращает { exePath } (exePath может быть null,
+ * если найден только протокол) или null, если приложения нет.
+ * Положительный результат кэшируем — установка посреди сессии редка. */
+let yandexAppCache;
+function knownYandexExeCandidates() {
+  const list = [];
+  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  list.push(path.join(local, 'Programs', 'YandexMusic', 'Яндекс Музыка.exe'));
+  list.push(path.join(local, 'Programs', 'YandexMusic', 'Yandex Music.exe'));
+  const pf = process.env.ProgramFiles;
+  const pf86 = process.env['ProgramFiles(x86)'];
+  if (pf) list.push(path.join(pf, 'YandexMusic', 'Яндекс Музыка.exe'));
+  if (pf86) list.push(path.join(pf86, 'YandexMusic', 'Яндекс Музыка.exe'));
+  return list;
+}
+
+function parseRegExePath(value) {
+  const m = String(value || '').match(/"([^"]+\.exe)"/i);
+  return m ? m[1] : null;
+}
+
+function detectYandexMusicApp() {
+  if (yandexAppCache) return yandexAppCache;
+
+  for (const p of knownYandexExeCandidates()) {
+    try {
+      if (p && fs.existsSync(p)) {
+        yandexAppCache = { exePath: p };
+        return yandexAppCache;
+      }
+    } catch {}
+  }
+
+  const commandKeys = [
+    'HKCU\\Software\\Classes\\yandexmusic\\shell\\open\\command',
+    'HKCR\\yandexmusic\\shell\\open\\command'
+  ];
+  for (const key of commandKeys) {
+    try {
+      const out = execFileSync('reg', ['query', key, '/ve'], {
+        encoding: 'utf8', windowsHide: true, timeout: 4000
+      });
+      const exe = parseRegExePath(out);
+      if (exe) {
+        yandexAppCache = { exePath: fs.existsSync(exe) ? exe : null };
+        return yandexAppCache;
+      }
+    } catch {}
+  }
+
+  /* Протокол зарегистрирован, но путь к exe не разобрали — приложение
+   * всё равно можно поднять через shell.openExternal. */
+  for (const key of ['HKCU\\Software\\Classes\\yandexmusic', 'HKCR\\yandexmusic']) {
+    try {
+      const out = execFileSync('reg', ['query', key], {
+        encoding: 'utf8', windowsHide: true, timeout: 4000
+      });
+      if (/yandexmusic/i.test(out)) {
+        yandexAppCache = { exePath: null };
+        return yandexAppCache;
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
+/* «Открыть трек на площадке»: если это Яндекс Музыка и на компьютере
+ * установлено её приложение — открываем программу (с поиском текущего
+ * трека), а не сайт. В остальных случаях — обычный search-URL в браузере.
+ * Пользователь лайкает трек вручную. */
 ipcMain.handle('media:open-track', async () => {
   if (!mediaService) return false;
   const { state } = mediaService.getSnapshot();
+  if (!state) return false;
+
+  if (isYandexSource(state.appId)) {
+    const yandexApp = detectYandexMusicApp();
+    if (yandexApp) {
+      const deepLink = buildYandexDeepLink(state);
+      // Прямой запуск exe с deeplink-аргументом надёжен и когда
+      // приложение уже открыто (single-instance перехватит и перейдёт),
+      // и когда оно ещё не запущено.
+      if (yandexApp.exePath && fs.existsSync(yandexApp.exePath)) {
+        try {
+          spawnDetached(yandexApp.exePath, deepLink ? [deepLink] : []);
+          return true;
+        } catch {}
+      }
+      // Известен только протокол — открываем через него.
+      try {
+        await shell.openExternal(deepLink || 'yandexmusic://');
+        return true;
+      } catch {}
+    }
+  }
+
   const url = buildTrackUrl(state);
   if (!url) return false;
   try {

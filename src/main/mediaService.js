@@ -84,6 +84,26 @@ function buildTrackUrl(state) {
   return `https://www.youtube.com/results?search_query=${q}`;
 }
 
+/* Источник — Яндекс Музыка? (десктоп-приложение отдаёт appId вида
+ * «Яндекс Музыка.exe», веб — yandex в имени браузера сюда не попадает). */
+function isYandexSource(appId) {
+  const id = String(appId || '').toLowerCase();
+  return id.includes('yandex') || id.includes('яндекс');
+}
+
+/* Depplink в установленное приложение Яндекс Музыки: протокол
+ * yandexmusic://search?text=... приложение разворачивает во внутренний
+ * маршрут /search?text=... и само ищет трек. Позволяет открыть трек
+ * именно в программе, а не на сайте. */
+function buildYandexDeepLink(state) {
+  if (!state) return null;
+  const title = String(state.title || '').trim();
+  const artist = String(state.artist || '').trim();
+  const query = [artist, title].filter(Boolean).join(' ').trim();
+  if (!query) return null;
+  return `yandexmusic://search?text=${encodeURIComponent(query)}`;
+}
+
 /* Нормализация строк для нечёткого сравнения результатов iTunes. */
 function normalize(value) {
   return String(value || '')
@@ -695,4 +715,4 @@ async function fetchArtworkDataUrl(title, artist, album) {
   }
 }
 
-module.exports = { MediaService, sourceLabel, buildTrackUrl };
+module.exports = { MediaService, sourceLabel, buildTrackUrl, isYandexSource, buildYandexDeepLink };
