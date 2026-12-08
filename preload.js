@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /*
  * Безопасный мост main ⇄ renderer.
@@ -65,6 +65,16 @@ contextBridge.exposeInMainWorld('islandAPI', {
   runShortcut: (which) => ipcRenderer.invoke('shortcut:run', which),
   zapretStatus: () => ipcRenderer.invoke('zapret:status'),
   zapretToggle: () => ipcRenderer.invoke('zapret:toggle'),
+  zapretPick: (mode) => ipcRenderer.invoke('zapret:pick', mode),
+  zapretSet: (target) => ipcRenderer.invoke('zapret:set', target),
+  zapretReset: () => ipcRenderer.invoke('zapret:reset'),
+  zapretReveal: () => ipcRenderer.invoke('zapret:reveal'),
+
+  /* Путь перетащенного файла: в Electron 32+ File.path убран,
+   * используем webUtils.getPathForFile. */
+  filePath: (file) => {
+    try { return webUtils.getPathForFile(file); } catch { return ''; }
+  },
   systemAction: (action) => ipcRenderer.send('system:action', action),
   quit: () => ipcRenderer.send('app:quit'),
 

@@ -1909,6 +1909,125 @@ button:focus-visible {
   background: rgba(var(--accent-rgb), .24);
 }
 
+/* ---- Настройки «Запрета»: выбор файла/папки и drag&drop ---- */
+
+.zapret-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px dashed rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .022);
+  transition: border-color .16s, background .16s;
+}
+
+.zapret-card.found {
+  border-style: solid;
+  border-color: rgba(var(--accent-rgb), .2);
+  background: rgba(var(--accent-rgb), .05);
+}
+
+.zapret-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.zapret-head .lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.zapret-head .lbl b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .86);
+}
+
+.zapret-head .lbl span {
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, .34);
+}
+
+.zapret-state {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: rgba(255, 176, 80, .8);
+  box-shadow: 0 0 8px rgba(255, 176, 80, .5);
+}
+
+.zapret-card.found .zapret-state {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.zapret-path {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .18);
+}
+
+.zapret-path b {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zapret-path span {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, .3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zapret-path.empty span {
+  color: rgba(255, 255, 255, .34);
+  font-style: italic;
+}
+
+.zapret-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.zapret-btns .chip:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.zapret-note {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--accent-soft);
+}
+
+.zapret-warn {
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(255, 176, 80, .1);
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: rgba(255, 196, 120, .85);
+}
+
 /* ================================================================== */
 /*  Расширенное меню «Пуск»: прокрутка, быстрый доступ, питание        */
 /* ================================================================== */
@@ -2047,6 +2166,18 @@ button:focus-visible {
 
 .tile-zapret.busy .zapret-ico {
   animation: zapretPulse 1s ease-in-out infinite;
+}
+
+/* Запрет не найден: плитка видна, но ведёт в настройки. */
+.tile-zapret.missing .zapret-ico {
+  background: rgba(255, 255, 255, .03);
+  border-style: dashed;
+  color: rgba(255, 255, 255, .4);
+}
+
+.tile-zapret.missing .zapret-dot {
+  background: rgba(255, 176, 80, .75);
+  box-shadow: 0 0 7px rgba(255, 176, 80, .6);
 }
 
 @keyframes zapretPulse {

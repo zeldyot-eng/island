@@ -1,5 +1,152 @@
-import { DEFAULT_DROPLET_SETTINGS } from '../api';
+import { useEffect, useState } from 'react';
+import { DEFAULT_DROPLET_SETTINGS, islandAPI } from '../api';
 import { THEMES, applyTheme } from '../theme';
+
+/* Настройки «Запрета»: выбор файла/папки вручную, сброс и drag&drop.
+ * Автообнаружение остаётся, но на чистом ПК пользователь может указать
+ * general (ALT10).bat сам — путь переживает переустановку. */
+function ZapretSettings() {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  const refresh = async () => {
+    try {
+      setState(await islandAPI.zapretStatus());
+    } catch {}
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const pick = async (mode) => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+
+    /* Проводник забирает фокус — не даём острову свернуться, пока
+     * пользователь выбирает файл. */
+    islandAPI.suppressBlur?.(30000);
+
+    try {
+      const res = await islandAPI.zapretPick(mode);
+      if (res?.canceled) return;
+      if (res?.ok) {
+        setState(res);
+        setNote('Путь сохранён. Windows может один раз спросить права администратора.');
+      } else {
+        setState(res);
+        setNote(
+          mode === 'folder'
+            ? 'В этой папке не нашёлся .bat-файл запуска. Выбери сам файл.'
+            : 'Нужен .bat-файл запуска (например, general (ALT10).bat).'
+        );
+      }
+    } catch {
+      setNote('Не удалось открыть проводник.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      setState(await islandAPI.zapretReset());
+      setNote('Путь сброшен — снова работает автообнаружение.');
+    } catch {
+      setNote('Не удалось сбросить путь.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const drop = async (event) => {
+    event.preventDefault();
+    const file = event.dataTransfer?.files?.[0];
+    if (!file || busy) return;
+    const target = islandAPI.filePath ? islandAPI.filePath(file) : (file.path || '');
+    if (!target) return;
+
+    setBusy(true);
+    setNote('');
+    try {
+      const res = await islandAPI.zapretSet(target);
+      if (res) setState(res);
+      if (res?.ok) {
+        setNote('Путь сохранён. Windows может один раз спросить права администратора.');
+      } else {
+        setNote('Нужен .bat-файл запуска Запрета.');
+      }
+    } catch {
+      setNote('Не удалось использовать этот файл.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const path = state?.path || '';
+  const fileName = path ? path.split(/[\\/]/).pop() : '';
+  const folder = path ? path.replace(/[\\/][^\\/]+$/, '') : '';
+  const found = !!state?.available;
+
+  return (
+    <div
+      className={`zapret-card ${found ? 'found' : ''}`}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={drop}
+    >
+      <div className="zapret-head">
+        <div className="lbl">
+          <b>Файл Запрета</b>
+          <span>
+            {found
+              ? 'Найден — кнопка «Запрет» доступна в меню «Пуск»'
+              : 'Не найден. Выбери general (ALT10).bat или папку с ним'}
+          </span>
+        </div>
+        <i className="zapret-state" aria-hidden="true" />
+      </div>
+
+      <div className={`zapret-path ${found ? '' : 'empty'}`} title={path || undefined}>
+        {found ? (
+          <>
+            <b>{fileName}</b>
+            <span>{folder}</span>
+          </>
+        ) : (
+          <span>Файл не выбран</span>
+        )}
+      </div>
+
+      {found && state?.winws === false && (
+        <div className="zapret-warn">
+          Рядом с файлом не нашёлся winws.exe — убедись, что выбрана папка сборки
+          Запрета целиком.
+        </div>
+      )}
+
+      <div className="zapret-btns">
+        <button type="button" className="chip" disabled={busy} onClick={() => pick('file')}>
+          Указать файл
+        </button>
+        <button type="button" className="chip" disabled={busy} onClick={() => pick('folder')}>
+          Указать папку
+        </button>
+        {state?.custom && (
+          <button type="button" className="chip" disabled={busy} onClick={reset}>
+            Сбросить
+          </button>
+        )}
+      </div>
+
+      {note && <div className="zapret-note">{note}</div>}
+    </div>
+  );
+}
 
 /* Настройки капельки внутри меню «Пуск». */
 function Switch({ checked, onChange, label }) {
@@ -63,6 +210,10 @@ export function DropletSettings({ droplet }) {
           ))}
         </div>
       </div>
+
+      <div className="settings-title">Запрет</div>
+
+      <ZapretSettings />
 
       <div className="settings-title">Оболочка Windows</div>
 

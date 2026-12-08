@@ -1,6 +1,6 @@
 const {
   app, BrowserWindow, Menu, ipcMain, screen, globalShortcut, shell,
-  desktopCapturer, session, powerMonitor
+  desktopCapturer, session, powerMonitor, dialog
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -2304,42 +2304,126 @@ const ZAPRET_TASK = 'IslandZapretToggle';
  * а доводит его до нужного состояния. */
 const ZAPRET_TARGET = path.join(os.tmpdir(), 'island-zapret-target.txt');
 
-/* Тумблер «Запрет» нужен только там, где лежит сам запрет. Ищем
- * general (ALT10).bat в OneDrive/Документах пользователя; на чужих ПК
- * ничего не находим — и кнопка просто не показывается. */
+/* Путь к выбранному пользователем bat-файлу. Elevated-хелпер не видит
+ * настройки приложения, поэтому main кладёт путь сюда перед запуском. */
+const ZAPRET_BAT_HINT = path.join(os.tmpdir(), 'island-zapret-bat.txt');
+
+/* Пользовательский путь к «запрету»: файл .bat/.cmd или папка с ним.
+ * Хранится в zapret.json рядом с droplet.json и переживает переустановку. */
+const ZAPRET_CONFIG = path.join(app.getPath('userData'), 'zapret.json');
+let zapretConfig = null;
+
+function loadZapretConfig() {
+  if (zapretConfig) return zapretConfig;
+  zapretConfig = { path: '' };
+  try {
+    const raw = JSON.parse(fs.readFileSync(ZAPRET_CONFIG, 'utf8'));
+    if (raw && typeof raw.path === 'string') {
+      zapretConfig.path = raw.path.slice(0, 2048);
+    }
+  } catch {
+    // Первый запуск — пользователь ещё не выбирал файл.
+  }
+  return zapretConfig;
+}
+
+function saveZapretConfig() {
+  try {
+    fs.writeFileSync(ZAPRET_CONFIG, JSON.stringify(zapretConfig, null, 2), 'utf8');
+  } catch {
+    // Не критично: при ошибке путь просто не сохранится.
+  }
+}
+
+function isBatName(name) {
+  return /\.(bat|cmd)$/i.test(name);
+}
+
+/* Поиск bat-файла в папке. exact — только «general (ALT10).bat»
+ * (авто-обнаружение), иначе годится любой подходящий по имени.
+ * Бюджет папок защищает от случайного выбора корня диска. */
+function findBatInDir(dir, depth, exact, budget) {
+  if (depth <= 0) return null;
+  if (!budget || budget.left <= 0) return null;
+  budget.left -= 1;
+
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+
+  const bats = entries.filter((entry) => entry.isFile() && isBatName(entry.name));
+
+  if (exact) {
+    const found = bats.find((entry) => entry.name.toLowerCase() === 'general (alt10).bat');
+    if (found) return path.join(dir, found.name);
+  } else {
+    const likely = bats.find((entry) => /general|zapret|alt10/i.test(entry.name));
+    if (likely) return path.join(dir, likely.name);
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const found = findBatInDir(path.join(dir, entry.name), depth - 1, exact, budget);
+    if (found) return found;
+  }
+
+  // Указанную вручную папку принимаем, даже если имя bat нестандартное.
+  if (!exact && bats.length) return path.join(dir, bats[0].name);
+  return null;
+}
+
+/* Разбираем то, что выбрал пользователь: файл .bat/.cmd или папку с ним. */
+function resolveZapretTarget(target) {
+  if (!target || typeof target !== 'string') return null;
+
+  let stat;
+  try { stat = fs.statSync(target); } catch { return null; }
+
+  if (stat.isFile()) return isBatName(target) ? target : null;
+  if (stat.isDirectory()) return findBatInDir(target, 4, false, { left: 3000 });
+  return null;
+}
+
+/* Тумблер «Запрет» нужен только там, где лежит сам запрет. Сначала берём
+ * путь, выбранный пользователем в настройках, затем ищем
+ * general (ALT10).bat в OneDrive/Документах/Загрузках/Рабочем столе. */
 let zapretBatCache;
+let zapretScanAt = 0;
+const ZAPRET_MISS_TTL = 5 * 60000;  // без файла пересканируем не чаще раза в 5 минут
 
 function findZapretBat() {
-  if (zapretBatCache !== undefined) return zapretBatCache;
-
-  const wanted = 'general (ALT10).bat';
-  const walk = (dir, depth) => {
-    if (depth <= 0) return null;
-    let entries;
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
-
-    for (const entry of entries) {
-      if (entry.isFile() && entry.name.toLowerCase() === wanted) {
-        return path.join(dir, entry.name);
-      }
+  if (zapretBatCache !== undefined) {
+    // Файл мог исчезнуть или переехать — не держим мёртвый путь.
+    if (zapretBatCache) {
+      try {
+        if (fs.statSync(zapretBatCache).isFile()) return zapretBatCache;
+      } catch {}
+      zapretBatCache = undefined;
+    } else if (Date.now() - zapretScanAt < ZAPRET_MISS_TTL) {
+      return null;
     }
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const found = walk(path.join(dir, entry.name), depth - 1);
-      if (found) return found;
+  }
+
+  zapretBatCache = null;
+  zapretScanAt = Date.now();
+
+  const custom = loadZapretConfig().path;
+  if (custom) {
+    const resolved = resolveZapretTarget(custom);
+    if (resolved) {
+      zapretBatCache = resolved;
+      return zapretBatCache;
     }
-    return null;
-  };
+  }
 
   const roots = [
     path.join(os.homedir(), 'OneDrive'),
     path.join(os.homedir(), 'Documents'),
+    path.join(os.homedir(), 'Downloads'),
     path.join(os.homedir(), 'Desktop')
   ];
 
-  zapretBatCache = null;
   for (const root of roots) {
-    const found = walk(root, 5);
+    const found = findBatInDir(root, 5, true, { left: 4000 });
     if (found) { zapretBatCache = found; break; }
   }
   return zapretBatCache;
@@ -2354,10 +2438,116 @@ async function winwsRunning() {
   return /winws\.exe/i.test(result.stdout || '');
 }
 
-ipcMain.handle('zapret:status', async () => ({
-  running: await winwsRunning(),
-  available: !!findZapretBat()
-}));
+/* Для запуска нужен winws.exe рядом с bat (или в соседней папке).
+ * Проверка не блокирует выбор, но предупреждает, если выбрана не та папка. */
+function zapretHasWinws(bat) {
+  if (!bat) return false;
+  const dir = path.dirname(bat);
+  const same = path.join(dir, 'winws.exe');
+  try { if (fs.existsSync(same)) return true; } catch {}
+
+  try {
+    const up = path.join(path.dirname(dir), 'winws.exe');
+    if (fs.existsSync(up)) return true;
+  } catch {}
+
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (fs.existsSync(path.join(dir, entry.name, 'winws.exe'))) return true;
+    }
+  } catch {}
+
+  return false;
+}
+
+async function zapretState() {
+  const bat = findZapretBat();
+  const config = loadZapretConfig();
+  return {
+    running: await winwsRunning(),
+    available: !!bat,
+    path: bat || '',
+    winws: zapretHasWinws(bat),
+    custom: !!config.path,
+    customPath: config.path || ''
+  };
+}
+
+ipcMain.handle('zapret:status', () => zapretState());
+
+/* Общий путь сохранения выбранного файла/папки: используется и проводником,
+ * и drag&drop. Возвращает свежее состояние Запрета. */
+async function applyZapretTarget(target, folder) {
+  const resolved = resolveZapretTarget(target);
+  if (!resolved) {
+    return {
+      ok: false,
+      error: folder ? 'bat-not-found' : 'not-bat',
+      ...(await zapretState())
+    };
+  }
+
+  const config = loadZapretConfig();
+  config.path = target;
+  saveZapretConfig();
+  zapretBatCache = undefined;
+
+  // Тумблеру нужна повышенная задача — регистрируем под новый путь.
+  ensureZapretTask();
+
+  return { ok: true, ...(await zapretState()) };
+}
+
+/* Выбор файла или папки запрета через системный проводник. */
+ipcMain.handle('zapret:pick', async (event, mode) => {
+  const parent = BrowserWindow.fromWebContents(event.sender) || win;
+  const folder = mode === 'folder';
+
+  const options = folder
+    ? {
+        title: 'Папка с запретом',
+        buttonLabel: 'Выбрать папку',
+        properties: ['openDirectory']
+      }
+    : {
+        title: 'Файл запуска запрета',
+        buttonLabel: 'Выбрать',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Запуск запрета', extensions: ['bat', 'cmd'] },
+          { name: 'Все файлы', extensions: ['*'] }
+        ]
+      };
+
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+
+  if (result.canceled || !result.filePaths[0]) {
+    return { ok: false, canceled: true, ...(await zapretState()) };
+  }
+
+  return applyZapretTarget(result.filePaths[0], folder);
+});
+
+/* Путь, перетащенный в настройки (файл или папка). */
+ipcMain.handle('zapret:set', (event, target) => applyZapretTarget(target, false));
+
+ipcMain.handle('zapret:reset', async () => {
+  const config = loadZapretConfig();
+  config.path = '';
+  saveZapretConfig();
+  zapretBatCache = undefined;
+  return { ok: true, ...(await zapretState()) };
+});
+
+ipcMain.handle('zapret:reveal', () => {
+  const bat = findZapretBat();
+  if (!bat) return false;
+  shell.showItemInFolder(bat);
+  return true;
+});
 
 /* Клики сериализуем: пока предыдущий тумблер не завершился, следующий ждёт. */
 let zapretQueue = Promise.resolve();
@@ -2371,6 +2561,10 @@ ipcMain.handle('zapret:toggle', () => {
 async function toggleZapret() {
   const bat = findZapretBat();
   const before = await winwsRunning();
+
+  /* Elevated-хелпер не знает про настройки приложения: передаём ему путь
+   * к bat через временный файл (пустая строка = искать самому). */
+  try { fs.writeFileSync(ZAPRET_BAT_HINT, bat || '', 'utf8'); } catch {}
 
   // На чужих ПК запрета нет — тумблеру нечего включать.
   if (!bat && !before) return { ok: false, running: false, available: false };

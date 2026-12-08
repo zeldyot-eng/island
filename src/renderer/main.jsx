@@ -12,6 +12,12 @@ const params = new URLSearchParams(window.location.search);
 const isDroplet = params.get('droplet') === '1';
 const isTaskView = params.get('taskview') === '1';
 
+/* Система drag&drop: не даём окну «уехать» на перетащенный файл.
+ * Свои зоны (например, выбор файла Запрета в настройках) обрабатывают drop
+ * сами — здесь гасим только навигацию по умолчанию. */
+window.addEventListener('dragover', (event) => event.preventDefault());
+window.addEventListener('drop', (event) => event.preventDefault());
+
 /* Тема применяется сразу во всех окнах (остров, капелька, панель задач,
  * представление задач), потому что любое из них грузит этот же бандл. */
 function Shell() {

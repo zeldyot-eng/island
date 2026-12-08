@@ -13,9 +13,11 @@ function WinwsCount {
 }
 
 # The bat launcher: while it is alive it may still run its "start winws" line.
+$script:BatLeaf = 'general (ALT10).bat'
 function BatLaunchers {
+  $leaf = $script:BatLeaf
   return @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -like '*general (ALT10).bat*' })
+    Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($leaf, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
 }
 
 # winws is started with `start /min`, so it gets its own console window
@@ -84,17 +86,31 @@ if ($target -notin @('on', 'off')) {
 }
 Log ('run; target=' + $target + '; winws=' + (WinwsCount))
 
-# Locate the bat without embedding Cyrillic literals (matched with wildcards).
+# The bat is chosen by the user in the app settings; main.js leaves the
+# resolved path in this hint file. Elevated runs cannot read app settings,
+# so the hint is the source of truth. Empty hint = auto-discovery.
 $bat = $null
-foreach ($root in @(
-  (Join-Path $env:USERPROFILE 'OneDrive'),
-  (Join-Path $env:USERPROFILE 'Documents'),
-  (Join-Path $env:USERPROFILE 'Desktop')
-)) {
-  if (-not (Test-Path -LiteralPath $root)) { continue }
-  $found = Get-ChildItem -LiteralPath $root -Filter 'general (ALT10).bat' -File -Recurse -Depth 5 -ErrorAction SilentlyContinue |
-    Select-Object -First 1
-  if ($found) { $bat = $found.FullName; break }
+$hintFile = Join-Path $env:TEMP 'island-zapret-bat.txt'
+if (Test-Path -LiteralPath $hintFile) {
+  $hint = (Get-Content -LiteralPath $hintFile -Raw -ErrorAction SilentlyContinue)
+  if ($hint) { $hint = $hint.Trim() }
+  if ($hint -and (Test-Path -LiteralPath $hint -PathType Leaf)) { $bat = $hint }
+}
+if ($bat) { $script:BatLeaf = Split-Path -Leaf $bat }
+
+# Locate the bat without embedding Cyrillic literals (matched with wildcards).
+if (-not $bat) {
+  foreach ($root in @(
+    (Join-Path $env:USERPROFILE 'OneDrive'),
+    (Join-Path $env:USERPROFILE 'Documents'),
+    (Join-Path $env:USERPROFILE 'Downloads'),
+    (Join-Path $env:USERPROFILE 'Desktop')
+  )) {
+    if (-not (Test-Path -LiteralPath $root)) { continue }
+    $found = Get-ChildItem -LiteralPath $root -Filter 'general (ALT10).bat' -File -Recurse -Depth 5 -ErrorAction SilentlyContinue |
+      Select-Object -First 1
+    if ($found) { $bat = $found.FullName; break }
+  }
 }
 
 # Fallback for the legacy OneDrive layout.

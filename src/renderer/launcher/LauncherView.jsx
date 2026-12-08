@@ -93,19 +93,16 @@ export function LauncherView({
 
         const available = res?.available !== false;
         setZapret((z) => (z.busy ? z : { ...z, running: !!res?.running, available }));
-
-        // Нет zapret — опрос не нужен, кнопки всё равно не будет.
-        if (!available && timer) {
-          clearInterval(timer);
-          timer = null;
-        }
       } catch {}
+
+      /* Опрос не останавливаем: путь к Запрету можно задать в настройках
+       * прямо сейчас, и плитка должна появиться без перезапуска. */
+      if (alive) timer = setTimeout(refresh, 3000);
     };
 
     refresh();
-    timer = setInterval(refresh, 3000);
 
-    return () => { alive = false; if (timer) clearInterval(timer); };
+    return () => { alive = false; if (timer) clearTimeout(timer); };
   }, []);
 
   const toggleZapret = async () => {
@@ -324,27 +321,42 @@ export function LauncherView({
 
             {loaded ? (
               <div className="tiles">
-                {zapret.available !== false && (
-                  <button
-                    className={`tile tile-zapret ${zapret.running ? 'on' : ''} ${zapret.busy ? 'busy' : ''}`}
-                    type="button"
-                    title={zapret.running ? 'Выключить «запрет»' : 'Включить «запрет»'}
-                    aria-label={zapret.running ? 'Выключить запрет' : 'Включить запрет'}
-                    aria-pressed={zapret.running}
-                    onClick={toggleZapret}
-                  >
-                    <span className="ico zapret-ico">
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 3l7 3v5.2c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z" />
-                        {zapret.running
+                <button
+                  className={`tile tile-zapret ${zapret.running ? 'on' : ''} ${zapret.busy ? 'busy' : ''} ${zapret.available === false ? 'missing' : ''}`}
+                  type="button"
+                  title={
+                    zapret.available === false
+                      ? 'Файл Запрета не найден — указать в настройках'
+                      : zapret.running
+                        ? 'Выключить «запрет»'
+                        : 'Включить «запрет»'
+                  }
+                  aria-label={
+                    zapret.available === false
+                      ? 'Указать файл запрета в настройках'
+                      : zapret.running
+                        ? 'Выключить запрет'
+                        : 'Включить запрет'
+                  }
+                  aria-pressed={zapret.available === false ? undefined : zapret.running}
+                  onClick={() => {
+                    if (zapret.available === false) setMode('settings');
+                    else toggleZapret();
+                  }}
+                >
+                  <span className="ico zapret-ico">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3l7 3v5.2c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z" />
+                      {zapret.available === false
+                        ? <path d="M9 9l6 6M15 9l-6 6" />
+                        : zapret.running
                           ? <path d="M9 12.2l2 2 4-4.2" />
                           : <path d="M12 8v4.6M12 15.8h.01" />}
-                      </svg>
-                      <i className="zapret-dot" aria-hidden="true" />
-                    </span>
-                    <span className="nm">Запрет</span>
-                  </button>
-                )}
+                    </svg>
+                    <i className="zapret-dot" aria-hidden="true" />
+                  </span>
+                  <span className="nm">Запрет</span>
+                </button>
                 {pinned.map((app) => (
                   <button
                     className="tile"
