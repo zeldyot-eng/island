@@ -50,7 +50,7 @@ function sourceLabel(appId) {
   if (id.includes('foobar')) return 'foobar2000';
   if (id.includes('aimp')) return 'AIMP';
   if (id.includes('tidal')) return 'TIDAL';
-  if (id.includes('yandex')) return 'Яндекс Музыка';
+  if (id.includes('yandex') || id.includes('яндекс')) return 'Яндекс Музыка';
   if (id.includes('apple') || id.includes('itunes')) return 'Apple Music';
 
   const base = appId.split('!')[0].replace(/\.exe$/i, '');
@@ -72,7 +72,7 @@ function buildTrackUrl(state) {
   const id = String(state.appId || '').toLowerCase();
 
   if (id.includes('spotify')) return `https://open.spotify.com/search/${q}`;
-  if (id.includes('yandex')) return `https://music.yandex.ru/search?text=${q}`;
+  if (id.includes('yandex') || id.includes('яндекс')) return `https://music.yandex.ru/search?text=${q}`;
   if (id.includes('apple') || id.includes('itunes')) {
     return `https://music.apple.com/search?term=${q}`;
   }

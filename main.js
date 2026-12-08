@@ -175,6 +175,7 @@ let shellTimer = null;
 let shellQueue = Promise.resolve();
 let centerChild = null;             // процесс непрерывного центрирования
 let centerMode = null;              // текущий режим цикла: center | left
+let centerCleanupDone = false;      // осиротевшие centerloop уже убраны
 
 function shellToolPath() {
   if (fs.existsSync(TOOL_BUNDLED)) return TOOL_BUNDLED;
@@ -184,6 +185,29 @@ function shellToolPath() {
 
 function taskbarStateFile() {
   return path.join(app.getPath('userData'), 'taskbar-state.txt');
+}
+
+/* Убираем «осиротевшие» процессы centerloop от прошлых запусков/обновлений.
+ * Если их не убить, они дерутся с нашим циклом и значки начинают быстро
+ * летать влево-вправо (остаётся и «left», и «center» одновременно). */
+function killStrayCenterLoops() {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    try {
+      const ps = spawn('powershell', [
+        '-NoProfile', '-NonInteractive', '-Command',
+        "Get-CimInstance Win32_Process -Filter \"Name='audiotool.exe'\" | " +
+        "Where-Object { $_.CommandLine -match 'centerloop' } | " +
+        "ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }"
+      ], { windowsHide: true, stdio: 'ignore' });
+      ps.on('exit', finish);
+      ps.on('error', finish);
+      setTimeout(finish, 4000);
+    } catch {
+      finish();
+    }
+  });
 }
 
 /* Непрерывное выравнивание значков: отдельный лёгкий процесс, который
@@ -203,13 +227,23 @@ function startCenterLoop(mode) {
   if (!tool) return;
 
   try {
-    centerChild = spawn(tool, ['centerloop', target], {
+    // Передаём свой PID: если остров завершится/обновится, помощник сам
+    // выйдет и не останется висеть в фоне.
+    const child = spawn(tool, ['centerloop', target, String(process.pid)], {
       windowsHide: true,
       stdio: 'ignore'
     });
+    centerChild = child;
     centerMode = target;
-    centerChild.on('exit', () => { centerChild = null; centerMode = null; });
-    centerChild.on('error', () => { centerChild = null; centerMode = null; });
+    // Важно: обработчики привязаны к конкретному child. Иначе «exit»
+    // старого процесса обнулял бы ссылку на новый и приводил к запуску
+    // второго цикла (и значки начинали летать).
+    child.on('exit', () => {
+      if (centerChild === child) { centerChild = null; centerMode = null; }
+    });
+    child.on('error', () => {
+      if (centerChild === child) { centerChild = null; centerMode = null; }
+    });
   } catch {
     centerChild = null;
     centerMode = null;
@@ -259,6 +293,14 @@ async function applyShellState(settings) {
   shellIconsOwned = desired.icons;
 
   shellAppliedOnce = true;
+
+  // Один раз перед первым запуском цикла убираем осиротевшие процессы,
+  // иначе старый «left» и новый «center» будут дёргать значки одновременно.
+  if (!centerCleanupDone) {
+    centerCleanupDone = true;
+    await killStrayCenterLoops();
+  }
+
   startCenterLoop(desired.align);
   startShellWatchdog();
 }

@@ -185,8 +185,11 @@ namespace IslandTool
                         return 0;
 
                     case "centerloop":
+                        int parentPid = 0;
+                        if (args.Length > 2) { int.TryParse(args[2], out parentPid); }
                         ShellCtl.CenterLoop(
-                            args.Length > 1 && args[1] == "left" ? "left" : "center");
+                            args.Length > 1 && args[1] == "left" ? "left" : "center",
+                            parentPid);
                         return 0;
 
                     default:
@@ -1024,13 +1027,28 @@ namespace IslandTool
             if (tasklist != IntPtr.Zero) ResetTasklist(tasklist);
         }
 
-        public static void CenterLoop(string mode)
+        public static void CenterLoop(string mode, int parentPid)
         {
             while (true)
             {
                 try { CenterOnce(mode); } catch { }
                 System.Threading.Thread.Sleep(200);
+
+                /* Если процесс-родитель (Island) завершился или был обновлён,
+                 * выходим сами — иначе помощник останется висеть в фоне и будет
+                 * дёргать значки вместе с новым экземпляром. */
+                if (parentPid > 0 && !IsProcessAlive(parentPid)) return;
             }
+        }
+
+        private static bool IsProcessAlive(int pid)
+        {
+            try
+            {
+                using (var p = System.Diagnostics.Process.GetProcessById(pid))
+                    return !p.HasExited;
+            }
+            catch { return false; }
         }
     }
 
