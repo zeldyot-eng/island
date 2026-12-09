@@ -34,6 +34,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Остров
   runAfterFinish: true
+  include: installer.nsh
   installerLanguages:
     - ru_RU
     - en_US

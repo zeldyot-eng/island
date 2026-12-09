@@ -92,8 +92,10 @@ Log ('run; target=' + $target + '; winws=' + (WinwsCount))
 $bat = $null
 $hintFile = Join-Path $env:TEMP 'island-zapret-bat.txt'
 if (Test-Path -LiteralPath $hintFile) {
-  $hint = (Get-Content -LiteralPath $hintFile -Raw -ErrorAction SilentlyContinue)
-  if ($hint) { $hint = $hint.Trim() }
+  # Hint is written by main.js as UTF-8; read it as UTF-8 so the Cyrillic
+  # path survives (PS 5.1 default ANSI garbles it, Test-Path then fails).
+  $hint = (Get-Content -LiteralPath $hintFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)
+  if ($hint) { $hint = $hint.Trim().TrimStart([char]0xFEFF).Trim() }
   if ($hint -and (Test-Path -LiteralPath $hint -PathType Leaf)) { $bat = $hint }
 }
 if ($bat) { $script:BatLeaf = Split-Path -Leaf $bat }

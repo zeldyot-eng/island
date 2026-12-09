@@ -2777,35 +2777,37 @@ async function toggleZapret() {
     return { ok: false, running: before };
   }
 
+  const helper = path.join(__dirname, 'zapret-toggle.ps1');
+  const register = path.join(__dirname, 'zapret-task-register.ps1');
+
   const trigger = () => execFileAsync(
     'schtasks.exe',
     ['/run', '/tn', ZAPRET_TASK],
     { windowsHide: true, encoding: 'utf8', timeout: 10000 }
   );
 
-  // Основной путь: задача с повышенными правами (без UAC и окон).
-  let triggered = await trigger();
+  // Задача — обычный путь: без UAC на каждый клик, когда она указывает
+  // на helper текущей установки. Устаревшую (удалённый dev/старый) чиним.
+  let taskValid = await zapretTaskIsCurrent(helper);
 
-  // Запасной путь: само приложение запущено от администратора.
-  if (!triggered.ok) {
-    try {
-      if (before) {
-        triggered = await execFileAsync('taskkill.exe', ['/IM', 'winws.exe', '/F'], {
-          windowsHide: true, encoding: 'utf8', timeout: 6000
-        });
-      } else if (bat && fs.existsSync(bat)) {
-        const child = spawn('cmd.exe', ['/c', `"${bat}"`], {
-          cwd: path.dirname(bat),
-          detached: true,
-          stdio: 'ignore',
-          windowsVerbatimArguments: true
-        });
-        child.unref();
-        triggered = { ok: true };
-      }
-    } catch {
-      return { ok: false, running: before };
+  // Перерегистрация могла стартовать только что (на запуске) — даём ей шанс.
+  if (!taskValid && Date.now() - zapretRepairAt < 20000) {
+    for (let i = 0; i < 10 && !taskValid; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      taskValid = await zapretTaskIsCurrent(helper);
     }
+  }
+
+  let triggered;
+  if (taskValid) {
+    triggered = await trigger();
+  } else if (!app.isPackaged) {
+    // Dev-копия: задача не регистрируется, запускаем/гасим напрямую.
+    triggered = await toggleZapretDirect(bat, before);
+  } else {
+    // Один раз поднимаем права: перерегистрируем задачу и сразу выполняем
+    // helper (UAC) — клик срабатывает уже сейчас, а дальше идёт без UAC.
+    triggered = { ok: repairZapretTask(register, helper, true) };
   }
 
   if (!triggered.ok) return { ok: false, running: before };
@@ -2822,15 +2824,124 @@ async function toggleZapret() {
     // Задачу мог отбросить планировщик (IgnoreNew) — один раз повторяем.
     if (!again && i === 24) {
       again = true;
-      await trigger();
+      taskValid = await zapretTaskIsCurrent(helper);
+      if (taskValid) await trigger();
+      else triggered = { ok: repairZapretTask(register, helper, true) };
     }
   }
 
   return { ok: true, running };
 }
 
-/* После установки helper лежит в другой папке — один раз чиним задачу,
- * чтобы тумблер продолжал работать без UAC при каждом клике. */
+/* Dev-копия: не регистрируем задачу, просто запускаем/гасим winws напрямую. */
+async function toggleZapretDirect(bat, before) {
+  try {
+    if (before) {
+      return await execFileAsync('taskkill.exe', ['/IM', 'winws.exe', '/F'], {
+        windowsHide: true, encoding: 'utf8', timeout: 6000
+      });
+    }
+    if (bat && fs.existsSync(bat)) {
+      const child = spawn('cmd.exe', ['/c', `"${bat}"`], {
+        cwd: path.dirname(bat),
+        detached: true,
+        stdio: 'ignore',
+        windowsVerbatimArguments: true
+      });
+      child.unref();
+      return { ok: true };
+    }
+  } catch {
+    return { ok: false };
+  }
+  return { ok: false };
+}
+ /* Задача могла остаться от dev-копии или прошлой установки и указывать на
+ * уже удалённый helper — тогда `/run` молча ничего не делает. Достаём
+ * реальный путь действия из XML задачи (schtasks отдаёт UTF-16) и сверяем
+ * с helper текущей установки. */
+function normalizedPath(value) {
+  return String(value || '').replace(/\//g, '\\').trim().toLowerCase();
+}
+
+async function zapretTaskActionPath() {
+  const query = await execFileAsync(
+    'schtasks.exe',
+    ['/query', '/tn', ZAPRET_TASK, '/xml'],
+    { windowsHide: true, encoding: 'buffer', timeout: 8000 }
+  );
+  if (!query.ok || !query.stdout) return null;
+
+  let raw = query.stdout;
+  if (!Buffer.isBuffer(raw)) raw = Buffer.from(String(raw), 'binary');
+
+  /* schtasks отдаёт XML в UTF-16LE с BOM (в заголовке указано UTF-16), но
+   * на части сборок приходит обычный UTF-8. Определяем по BOM/байтам. */
+  let xml;
+  if (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe) {
+    xml = raw.slice(2).toString('utf16le');
+  } else if (raw.length >= 2 && raw[0] === 0x3c && raw[1] === 0x00) {
+    xml = raw.toString('utf16le');
+  } else {
+    xml = raw.toString('utf8');
+  }
+  xml = xml.replace(/\u0000/g, '');
+
+  const args = /<Arguments>([\s\S]*?)<\/Arguments>/i.exec(xml);
+  const file = args ? /-File\s+"?([^"]+?)"?\s*$/i.exec(args[1].trim()) : null;
+  return file ? file[1].trim() : null;
+}
+
+/* Задача актуальна, только если действие указывает на helper этой
+ * установки и файл по этому пути существует. */
+async function zapretTaskIsCurrent(helper) {
+  if (!app.isPackaged) return false;
+  const action = await zapretTaskActionPath();
+  if (!action) return false;
+  if (normalizedPath(action) !== normalizedPath(helper)) return false;
+  try { return fs.existsSync(action); } catch { return false; }
+}
+
+/* Перерегистрация требует прав администратора: поднимаем один UAC и в том
+ * же повышенном процессе регистрируем задачу (и при необходимости сразу
+ * выполняем helper, чтобы клик сработал уже сейчас). */
+let zapretRepairAt = 0;
+
+function repairZapretTask(register, helper, runNow) {
+  zapretRepairAt = Date.now();
+  if (!app.isPackaged) return false;
+  if (!fs.existsSync(register) || !fs.existsSync(helper)) return false;
+
+  // Bootstrap-скрипт пишем в UTF-8: в аргументах командной строки
+  // кириллица/кавычки ломаются, а файл читается как есть.
+  const boot = path.join(os.tmpdir(), 'island-zapret-repair.ps1');
+  const quote = (value) => "'" + String(value).replace(/'/g, "''") + "'";
+  const lines = [
+    "$ErrorActionPreference = 'Continue'",
+    '& ' + quote(register),
+    runNow ? ('& ' + quote(helper)) : '',
+    ''
+  ];
+  try { fs.writeFileSync(boot, lines.join('\r\n'), 'utf8'); } catch { return false; }
+
+  const args = `-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${boot}"`;
+  try {
+    /* Detach ломает `Start-Process -Verb RunAs`: elevated-процесс не стартует.
+     * Держим родителя живым (attached) — он сам выйдет через мгновение. */
+    spawn('powershell.exe', [
+      '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command',
+      `Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '${args.replace(/'/g, "''")}'`
+    ], { windowsHide: true, stdio: 'ignore' }).unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* На старте (и после выбора bat) чиним устаревшую задачу. Здесь пытаемся
+ * сделать это без UAC — молча, если приложение уже повышено (установщик
+ * обычно регистрирует задачу сам). Если прав нет, тихо пропускаем: при
+ * первом клике тумблер поднимет UAC один раз и починит задачу. */
 async function ensureZapretTask() {
   if (!app.isPackaged) return;
   if (!findZapretBat()) return;
@@ -2838,19 +2949,18 @@ async function ensureZapretTask() {
   const register = path.join(__dirname, 'zapret-task-register.ps1');
   if (!fs.existsSync(helper) || !fs.existsSync(register)) return;
 
-  const query = await execFileAsync(
-    'schtasks.exe',
-    ['/query', '/tn', ZAPRET_TASK, '/xml'],
-    { windowsHide: true, encoding: 'utf8', timeout: 8000 }
-  );
-  if (query.ok && (query.stdout || '').includes(helper)) return;
+  if (await zapretTaskIsCurrent(helper)) return;
+  if (Date.now() - zapretRepairAt < 60000) return;
 
   try {
-    spawn('powershell.exe', [
-      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-      `Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${register}'`
-    ], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  } catch {}
+    await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', register],
+      { windowsHide: true, encoding: 'utf8', timeout: 15000 }
+    );
+  } catch {
+    // Нет прав — не страшно: задача починится при первом клике.
+  }
 }
 
 /* ------------------------------------------------------------------ */
