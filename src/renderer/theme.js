@@ -72,10 +72,10 @@ export function useTheme() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Стиль источника: Яндекс Музыка                                    */
+/*  Стиль источника: Яндекс Музыка, Spotify, SoundCloud               */
 /*                                                                     */
-/*  Когда музыка играет из приложения Яндекс Музыки, остров плавно     */
-/*  перекрашивается в её фирменные жёлтые цвета. CSS-переменные        */
+/*  Когда музыка играет из одного из этих приложений, остров плавно    */
+/*  перекрашивается в фирменные цвета площадки. CSS-переменные         */
 /*  меняются не рывком, а интерполяцией в requestAnimationFrame —      */
 /*  так переход выглядит одинаково во всех местах: кнопка play,        */
 /*  полоса прогресса, эквалайзер, тени и подсветки.                    */
@@ -88,6 +88,47 @@ const SOURCE_PALETTES = {
     '--accent-soft': '#ffe066',
     '--accent-ink': '#1a1400',
     '--accent-pale': '#fff8d6'
+  },
+  spotify: {
+    '--accent': '#1ed760',
+    '--accent-deep': '#1db954',
+    '--accent-soft': '#62f59b',
+    '--accent-ink': '#04150a',
+    '--accent-pale': '#e4fff0'
+  },
+  soundcloud: {
+    '--accent': '#ff6a1a',
+    '--accent-deep': '#f25c05',
+    '--accent-soft': '#ffa25e',
+    '--accent-ink': '#1a0a02',
+    '--accent-pale': '#fff0e6'
+  }
+};
+
+/* Цвета подложки, рамки и плашки источника. Акцентные цвета плавно
+ * интерполируются, а эти переменные переключаются сразу — подложка
+ * всё равно проявляется через общий --src-tint-opacity. */
+const SOURCE_SKINS = {
+  yandex: {
+    '--src-rgb': '255, 204, 0',
+    '--src-soft-rgb': '255, 224, 102',
+    '--src-tint-1': '#161102',
+    '--src-tint-2': '#0d0a04',
+    '--src-tint-3': '#070604'
+  },
+  spotify: {
+    '--src-rgb': '30, 215, 96',
+    '--src-soft-rgb': '98, 245, 155',
+    '--src-tint-1': '#04160b',
+    '--src-tint-2': '#06120b',
+    '--src-tint-3': '#040a06'
+  },
+  soundcloud: {
+    '--src-rgb': '255, 106, 26',
+    '--src-soft-rgb': '255, 162, 94',
+    '--src-tint-1': '#1a0f06',
+    '--src-tint-2': '#120b05',
+    '--src-tint-3': '#0a0704'
   }
 };
 
@@ -198,11 +239,11 @@ function stopAccentAnimation() {
 }
 
 /* Плавно перевести акцентные цвета в стиль источника.
- * source: 'yandex' | null (вернуть цвета выбранной темы). */
+ * source: 'yandex' | 'spotify' | 'soundcloud' | null (вернуть тему). */
 export function applySourceStyle(source) {
   if (typeof document === 'undefined') return;
 
-  const next = source === 'yandex' ? 'yandex' : null;
+  const next = SOURCE_PALETTES[source] ? source : null;
   if (next === accentSource) return;
   accentSource = next;
 
@@ -211,10 +252,10 @@ export function applySourceStyle(source) {
   const root = document.documentElement;
   const from = readComputedPalette();
 
-  /* Подложка Яндекс Музыки проявляется в том же такте, что и цвет:
+  /* Подложка площадки проявляется в том же такте, что и цвет:
    * так она гарантированно доходит до цели даже в «уснувшем» окне. */
   const tintFrom = Number.parseFloat(
-    getComputedStyle(root).getPropertyValue('--ym-tint-opacity')
+    getComputedStyle(root).getPropertyValue('--src-tint-opacity')
   ) || 0;
   const tintTo = next ? 1 : 0;
 
@@ -223,6 +264,13 @@ export function applySourceStyle(source) {
         ACCENT_VARS.map((name) => [name, hexToRgb(SOURCE_PALETTES[next][name])])
       )
     : readBasePalette();
+
+  /* Подложка и рамка берут цвета площадки сразу. */
+  if (next) {
+    for (const [name, value] of Object.entries(SOURCE_SKINS[next])) {
+      root.style.setProperty(name, value);
+    }
+  }
 
   const started = performance.now();
 
@@ -235,14 +283,15 @@ export function applySourceStyle(source) {
     if (!next) {
       for (const name of ACCENT_VARS) root.style.removeProperty(name);
       for (const name of Object.values(RGB_VARS)) root.style.removeProperty(name);
-      root.style.removeProperty('--ym-tint-opacity');
+      root.style.removeProperty('--src-tint-opacity');
+      for (const name of Object.keys(SOURCE_SKINS.yandex)) root.style.removeProperty(name);
     }
   };
 
   /* Пользователь просил меньше анимаций — меняем цвета сразу. */
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     writePalette(target);
-    root.style.setProperty('--ym-tint-opacity', String(tintTo));
+    root.style.setProperty('--src-tint-opacity', String(tintTo));
     finish();
     return;
   }
@@ -264,7 +313,7 @@ export function applySourceStyle(source) {
 
     writePalette(frame);
     root.style.setProperty(
-      '--ym-tint-opacity',
+      '--src-tint-opacity',
       String(tintFrom + (tintTo - tintFrom) * eased)
     );
 

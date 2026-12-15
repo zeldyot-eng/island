@@ -60,6 +60,9 @@ export function App() {
   const hasMedia = !!mediaState;
   const isPlaying = !!mediaState?.isPlaying;
   const isYandex = !!mediaState?.isYandex;
+  /* Площадка с собственным оформлением (Яндекс Музыка, Spotify,
+   * SoundCloud). Если main ещё не прислал sourceKind — выводим сами. */
+  const sourceKind = mediaState?.sourceKind || (isYandex ? 'yandex' : null);
   const dropletActive = droplet.active;
   const isMediaView = expanded && view === 'media' && hasMedia;
   const isActivityView = expanded && view === 'activity' && !!activity;
@@ -73,18 +76,20 @@ export function App() {
   const prevDroplet = useRef(dropletActive);
   const [gulpKey, setGulpKey] = useState(0);
 
-  /* Стиль источника: пока играет Яндекс Музыка, остров плавно
-   * перекрашивается в её жёлтую палитру. В момент переключения по
-   * острову пробегает световой «взмах». */
-  const prevYandex = useRef(isYandex);
+  /* Стиль источника: пока играет Яндекс Музыка / Spotify / SoundCloud,
+   * остров плавно перекрашивается в палитру площадки. В момент
+   * переключения по острову пробегает световой «взмах». */
+  const prevSource = useRef(sourceKind);
   const [sourceSweep, setSourceSweep] = useState(0);
 
   useEffect(() => {
-    applySourceStyle(isYandex ? 'yandex' : null);
+    applySourceStyle(sourceKind);
 
-    if (isYandex && !prevYandex.current) setSourceSweep((value) => value + 1);
-    prevYandex.current = isYandex;
-  }, [isYandex]);
+    if (sourceKind && sourceKind !== prevSource.current) {
+      setSourceSweep((value) => value + 1);
+    }
+    prevSource.current = sourceKind;
+  }, [sourceKind]);
 
   /* Пока запускается приложение или поднимается чужое окно, остров
    * теряет фокус. На это время blur игнорируем — и в main, и здесь,
@@ -369,7 +374,7 @@ export function App() {
   return (
     <>
       <motion.div
-        className={`island ${expanded ? 'open' : ''} ${hasMedia ? 'has-media' : ''} ${activity ? 'has-activity' : ''} ${idleStrip ? 'idle' : ''} ${isYandex ? 'yandex' : ''}`}
+        className={`island ${expanded ? 'open' : ''} ${hasMedia ? 'has-media' : ''} ${activity ? 'has-activity' : ''} ${idleStrip ? 'idle' : ''} ${sourceKind ? `source-${sourceKind}` : ''}`}
         style={{ left: '50%', x: '-50%', scale: expanded || dropletActive || idleStrip ? 1 : rootScale }}
         initial={false}
         animate={
@@ -427,12 +432,12 @@ export function App() {
           }
         }}
       >
-        <span className="ym-tint" aria-hidden="true" />
+        <span className="src-tint" aria-hidden="true" />
 
         {sourceSweep > 0 && (
           <motion.span
             key={sourceSweep}
-            className="ym-sweep"
+            className="src-sweep"
             aria-hidden="true"
             initial={{ x: '-80%', opacity: 0 }}
             animate={{ x: '180%', opacity: [0, 0.95, 0.85, 0] }}

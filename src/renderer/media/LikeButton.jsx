@@ -20,23 +20,30 @@ const spring = { type: 'spring', stiffness: 460, damping: 22 };
  *
  * Если источник — Яндекс Музыка и остров смог подключиться к её API,
  * кнопка ставит/снимает настоящий лайк, не открывая приложение.
- * Во всех остальных случаях она, как раньше, открывает трек на площадке.
+ * Пока трек ищется в каталоге, кнопка показывает «проверяем» и не
+ * уводит в приложение. Во всех остальных случаях она, как раньше,
+ * открывает трек на площадке.
  */
 export function LikeButton({ like, onToggle, onOpenTrack, compact = false }) {
   const supported = !!like?.supported;
   const liked = !!like?.liked;
   const busy = !!like?.busy;
+  const pending = !supported && !!like?.pending;
+  const waiting = busy || pending;
 
-  const label = supported
-    ? liked ? 'Убрать лайк' : 'Мне нравится'
-    : 'Открыть на площадке';
+  const label = pending
+    ? 'Проверяем лайк…'
+    : supported
+      ? liked ? 'Убрать лайк' : 'Мне нравится'
+      : 'Открыть на площадке';
 
   const classes = [
     'like-btn',
     compact ? 'compact' : '',
     supported ? 'native' : '',
     liked ? 'liked' : '',
-    busy ? 'busy' : ''
+    busy ? 'busy' : '',
+    pending ? 'pending' : ''
   ].filter(Boolean).join(' ');
 
   return (
@@ -46,14 +53,14 @@ export function LikeButton({ like, onToggle, onOpenTrack, compact = false }) {
       aria-label={label}
       aria-pressed={supported ? liked : undefined}
       title={label}
-      disabled={busy}
+      disabled={waiting}
       onClick={(event) => {
         event.stopPropagation();
         if (supported) onToggle?.();
         else onOpenTrack?.();
       }}
-      whileHover={busy ? undefined : { scale: 1.1 }}
-      whileTap={busy ? undefined : { scale: 0.9 }}
+      whileHover={waiting ? undefined : { scale: 1.1 }}
+      whileTap={waiting ? undefined : { scale: 0.9 }}
       transition={spring}
     >
       <motion.span
@@ -66,7 +73,7 @@ export function LikeButton({ like, onToggle, onOpenTrack, compact = false }) {
         <HeartIcon filled={liked} />
       </motion.span>
 
-      {busy && <span className="like-spin" aria-hidden="true" />}
+      {waiting && <span className="like-spin" aria-hidden="true" />}
 
       <AnimatePresence>
         {liked && (

@@ -43,7 +43,10 @@ export function sourceLabel(appId) {
   if (id.includes('foobar')) return 'foobar2000';
   if (id.includes('aimp')) return 'AIMP';
   if (id.includes('tidal')) return 'TIDAL';
+  if (id.includes('soundcloud')) return 'SoundCloud';
+  if (id.includes('deezer')) return 'Deezer';
   if (id.includes('yandex') || id.includes('яндекс')) return 'Яндекс Музыка';
+  if (id.includes('apple') || id.includes('itunes')) return 'Apple Music';
 
   return String(appId).split('!')[0].replace(/\.exe$/i, '') || 'Система';
 }

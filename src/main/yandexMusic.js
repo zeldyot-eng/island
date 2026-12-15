@@ -207,7 +207,14 @@ class YandexMusicService {
       (data && data.result && data.result.tracks) ||
       [];
 
-    this.liked = new Set((Array.isArray(list) ? list : []).map(String));
+    /* Ручка отдаёт массив объектов { id, albumId, timestamp }, а не
+     * массив id — раньше здесь получался Set из «[object Object]». */
+    this.liked = new Set(
+      (Array.isArray(list) ? list : [])
+        .map((item) => (item && typeof item === 'object' ? item.id : item))
+        .filter((id) => id !== null && id !== undefined && id !== '')
+        .map(String)
+    );
     this.likedAt = Date.now();
     this.likedUid = uid;
     return this.liked;

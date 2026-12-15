@@ -14,12 +14,25 @@ export function MusicWidget({ state, artwork, onOpen, onControl, onOpenTrack, on
   const isPlaying = !!state?.isPlaying;
   const isAd = !!state?.isAd;
 
-  const kicker = isAd ? 'Реклама' : isPlaying ? 'Сейчас играет' : 'Пауза';
+  /* Площадка с фирменным оформлением: подпись в шапке виджета и
+   * собственные цвета рамки/подложки. */
+  const kind = state?.sourceKind || (state?.isYandex ? 'yandex' : null);
+  const brandName = kind === 'yandex'
+    ? 'Яндекс Музыка'
+    : kind === 'spotify'
+      ? 'Spotify'
+      : kind === 'soundcloud'
+        ? 'SoundCloud'
+        : '';
+
+  const kicker = isAd
+    ? 'Реклама'
+    : brandName || (isPlaying ? 'Сейчас играет' : 'Пауза');
   const seed = state?.trackKey || state?.title || state?.artist;
 
   return (
     <motion.div
-      className={`music-widget ${isPlaying ? 'playing' : ''} ${isAd ? 'ad' : ''}`}
+      className={`music-widget ${isPlaying ? 'playing' : ''} ${isAd ? 'ad' : ''} ${kind ? `source-${kind}` : ''}`.trim()}
       role="button"
       tabIndex={0}
       aria-label="Открыть плеер"

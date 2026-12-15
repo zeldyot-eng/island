@@ -50,6 +50,7 @@ function sourceLabel(appId) {
   if (id.includes('foobar')) return 'foobar2000';
   if (id.includes('aimp')) return 'AIMP';
   if (id.includes('tidal')) return 'TIDAL';
+  if (id.includes('soundcloud')) return 'SoundCloud';
   if (id.includes('yandex') || id.includes('яндекс')) return 'Яндекс Музыка';
   if (id.includes('apple') || id.includes('itunes')) return 'Apple Music';
 
@@ -89,6 +90,16 @@ function buildTrackUrl(state) {
 function isYandexSource(appId) {
   const id = String(appId || '').toLowerCase();
   return id.includes('yandex') || id.includes('яндекс');
+}
+
+/* Площадки, у которых есть собственное оформление острова.
+ * Возвращает 'yandex' | 'spotify' | 'soundcloud' | null. */
+function sourceKind(appId) {
+  const id = String(appId || '').toLowerCase();
+  if (id.includes('yandex') || id.includes('яндекс')) return 'yandex';
+  if (id.includes('spotify')) return 'spotify';
+  if (id.includes('soundcloud')) return 'soundcloud';
+  return null;
 }
 
 /* Depplink в установленное приложение Яндекс Музыки: протокол
@@ -351,6 +362,7 @@ class MediaService {
 
     const previousKey = this.state && this.state.trackKey;
     const isYandex = isYandexSource(raw.appId);
+    const kind = sourceKind(raw.appId);
 
     this.state = {
       hasSession: true,
@@ -366,8 +378,9 @@ class MediaService {
       durationMs: duration,
       appId: String(raw.appId || ''),
       sourceName: sourceLabel(raw.appId),
+      sourceKind: kind,
       isYandex,
-      like: this.likeSnapshot(trackKey),
+      like: this.likeSnapshot(trackKey, isYandex),
       artworkFile: String(raw.artworkFile || ''),
       canPlay: !!raw.canPlay,
       canPause: !!raw.canPause,
@@ -394,17 +407,27 @@ class MediaService {
 
   /* ------------------------- лайк Яндекс Музыки -------------------- */
 
-  likeSnapshot(trackKey) {
+  likeSnapshot(trackKey, isYandex = false) {
     const info = this.likeInfo;
 
+    /* Для Яндекс Музыки, пока трек ещё ищется в каталоге, кнопка
+     * показывает «проверяем», а не открывает приложение: иначе первый
+     * клик в первую секунду уводил бы в плеер вместо лайка. */
     if (!info || info.trackKey !== trackKey) {
-      return { supported: false, liked: false, busy: false, trackId: null };
+      return {
+        supported: false,
+        liked: false,
+        busy: false,
+        pending: !!isYandex,
+        trackId: null
+      };
     }
 
     return {
       supported: !!info.supported,
       liked: !!info.liked,
       busy: !!info.busy,
+      pending: false,
       trackId: info.trackId || null
     };
   }
@@ -421,7 +444,10 @@ class MediaService {
     this.likeInfo = { ...base, ...patch, trackKey };
 
     if (this.state && this.state.trackKey === trackKey) {
-      this.state = { ...this.state, like: this.likeSnapshot(trackKey) };
+      this.state = {
+        ...this.state,
+        like: this.likeSnapshot(trackKey, this.state.isYandex)
+      };
       this.emitState();
     }
   }
@@ -505,7 +531,13 @@ class MediaService {
       // Статус лайка из файла не доверяем — его перепроверит сервис.
       this.state = {
         ...state,
-        like: { supported: false, liked: false, busy: false, trackId: null },
+        like: {
+          supported: false,
+          liked: false,
+          busy: false,
+          pending: !!state.isYandex,
+          trackId: null
+        },
         updatedAt: Date.now()
       };
 
@@ -774,4 +806,11 @@ async function fetchArtworkDataUrl(title, artist, album) {
   }
 }
 
-module.exports = { MediaService, sourceLabel, buildTrackUrl, isYandexSource, buildYandexDeepLink };
+module.exports = {
+  MediaService,
+  sourceLabel,
+  sourceKind,
+  buildTrackUrl,
+  isYandexSource,
+  buildYandexDeepLink
+};

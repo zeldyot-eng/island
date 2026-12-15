@@ -65,10 +65,12 @@ export function ExpandedView({
   const isPlaying = !!state?.isPlaying;
   const isAd = !!state?.isAd;
   const isYandex = !!state?.isYandex;
+  const kind = state?.sourceKind || (isYandex ? 'yandex' : null);
+  const sourceClass = kind ? `source-${kind}` : '';
 
   return (
     <motion.div
-      className={`expanded media-view ${isYandex ? 'yandex' : ''}`.trim()}
+      className={`expanded media-view ${sourceClass}`.trim()}
       variants={shell}
       initial="hidden"
       animate="show"
@@ -93,8 +95,8 @@ export function ExpandedView({
       <motion.div className="media-head" variants={item}>
         <span className={`live-dot ${isPlaying ? 'playing' : ''} ${isAd ? 'ad' : ''}`} />
         <span className="eyebrow">Сейчас играет</span>
-        <span className={`source-chip ${isYandex ? 'yandex' : ''}`.trim()}>
-          {isYandex && <i className="ym-mark" aria-hidden="true" />}
+        <span className={`source-chip ${kind ? `source-${kind}` : ''}`.trim()}>
+          {kind && <i className="src-mark" aria-hidden="true" />}
           {source}
         </span>
 
