@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Artwork } from './Artwork';
+import { LikeButton } from './LikeButton';
 import { MediaControls } from './MediaControls';
 import { TrackProgress } from './TrackProgress';
 import { useProgress } from './useProgress';
@@ -45,18 +46,6 @@ function CloseIcon() {
   );
 }
 
-function HeartIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M12 20.4l-1.3-1.18C6.1 15.1 3 12.28 3 8.8 3 6.05 5.15 4 7.85 4c1.53 0 3.01.71 4.15 1.84C13.14 4.71 14.62 4 16.15 4 18.85 4 21 6.05 21 8.8c0 3.48-3.1 6.3-7.7 10.42L12 20.4z"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
-  );
-}
-
 /* Развёрнутый музыкальный вид: крупная обложка на blur-фоне,
  * метаданные, draggable-прогресс и управление. */
 export function ExpandedView({
@@ -66,7 +55,8 @@ export function ExpandedView({
   onOpenLauncher,
   onControl,
   onSeek,
-  onOpenTrack
+  onOpenTrack,
+  onLike
 }) {
   const { position, duration } = useProgress(state);
   const { title, artist, album } = trackLines(state);
@@ -74,10 +64,11 @@ export function ExpandedView({
   const source = state?.sourceName || 'Система';
   const isPlaying = !!state?.isPlaying;
   const isAd = !!state?.isAd;
+  const isYandex = !!state?.isYandex;
 
   return (
     <motion.div
-      className="expanded media-view"
+      className={`expanded media-view ${isYandex ? 'yandex' : ''}`.trim()}
       variants={shell}
       initial="hidden"
       animate="show"
@@ -102,7 +93,10 @@ export function ExpandedView({
       <motion.div className="media-head" variants={item}>
         <span className={`live-dot ${isPlaying ? 'playing' : ''} ${isAd ? 'ad' : ''}`} />
         <span className="eyebrow">Сейчас играет</span>
-        <span className="source-chip">{source}</span>
+        <span className={`source-chip ${isYandex ? 'yandex' : ''}`.trim()}>
+          {isYandex && <i className="ym-mark" aria-hidden="true" />}
+          {source}
+        </span>
 
         <div className="media-head-actions">
           <button
@@ -171,18 +165,11 @@ export function ExpandedView({
           onNext={() => onControl?.('next')}
           onPrev={() => onControl?.('prev')}
         />
-        <button
-          type="button"
-          className="like-btn"
-          aria-label="Открыть трек на площадке"
-          title="Открыть на площадке"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenTrack?.();
-          }}
-        >
-          <HeartIcon />
-        </button>
+        <LikeButton
+          like={state?.like}
+          onToggle={onLike}
+          onOpenTrack={onOpenTrack}
+        />
       </motion.div>
 
       <motion.div className="media-foot" variants={item}>

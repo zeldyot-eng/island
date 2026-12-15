@@ -31,6 +31,7 @@ process.on('uncaughtException', (err) => logCrash('uncaughtException', err));
 process.on('unhandledRejection', (err) => logCrash('unhandledRejection', err));
 
 const { MediaService, buildTrackUrl, isYandexSource, buildYandexDeepLink } = require('./src/main/mediaService');
+const { YandexMusicService } = require('./src/main/yandexMusic');
 const { DropletService, DEFAULT_SETTINGS } = require('./src/main/dropletService');
 const { ActivityService } = require('./src/main/activityService');
 const { UpdateService } = require('./src/main/updateService');
@@ -557,6 +558,7 @@ let taskbarOrder = [];              // порядок кнопок: прилож
 let taskbarRecent = new Map();      // последнее состояние групп (антимерцание)
 let taskbarClosed = new Map();      // hwnd, закрытые явно (не держим в grace)
 let mediaService = null;
+let yandexMusic = null;
 let dropletService = null;
 let activityService = null;
 let updateService = null;
@@ -1859,6 +1861,7 @@ function createWindow() {
       mediaService.stop();
       mediaService = null;
     }
+    yandexMusic = null;
     if (activityService) {
       activityService.stop();
       activityService = null;
@@ -1890,12 +1893,24 @@ function createWindow() {
 
   // Плеер живёт отдельным процессом PowerShell и обновляет состояние
   // примерно раз в 450 мс. При падении сам перезапускается.
+  // Лайки Яндекс Музыки: сервис вытаскивает OAuth-токен из профиля
+  // приложения и ходит в API напрямую, не открывая окно плеера.
+  yandexMusic = new YandexMusicService({
+    onInfo: (trackKey, info) => {
+      if (mediaService) mediaService.setLikeInfo(trackKey, info);
+    }
+  });
+
   mediaService = new MediaService({
     webContents: () => (win && !win.isDestroyed() ? win.webContents : null),
     commandDir: app.getPath('userData'),
     onFullscreen: handleFullscreen,
     onState: (state) => {
       if (dropletService) dropletService.handleMedia(state);
+    },
+    // Новый трек — заранее выясняем, можно ли лайкнуть его из острова.
+    onTrack: (state) => {
+      if (yandexMusic) yandexMusic.prepare(state);
     }
   });
   mediaService.start();
@@ -1922,7 +1937,10 @@ function createWindow() {
    * восстановил последнее состояние из файла. Передаём его капельке,
    * иначе остров покажет трек, а круг будет ждать первого опроса SMTC. */
   const restored = mediaService.getSnapshot();
-  if (restored && restored.state) dropletService.handleMedia(restored.state);
+  if (restored && restored.state) {
+    dropletService.handleMedia(restored.state);
+    if (yandexMusic) yandexMusic.prepare(restored.state);
+  }
 
   // Применяем сохранённые настройки оболочки: панель задач и значки.
   queueShell(dropletService.getState().settings);
@@ -2223,6 +2241,22 @@ ipcMain.handle('media:open-track', async () => {
   } catch {
     return false;
   }
+});
+
+/* Лайк прямо из острова, без открытия Яндекс Музыки.
+ * Работает, только когда источник — Яндекс Музыка и удалось прочитать
+ * OAuth-токен её приложения. Иначе рендерер сам откроет площадку. */
+ipcMain.handle('media:like', async () => {
+  if (!mediaService || !yandexMusic) {
+    return { ok: false, supported: false, liked: false };
+  }
+
+  const { state } = mediaService.getSnapshot();
+  if (!state || !isYandexSource(state.appId)) {
+    return { ok: false, supported: false, liked: false };
+  }
+
+  return yandexMusic.toggle(state);
 });
 
 /* --------------------------- обновления --------------------------- */

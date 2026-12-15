@@ -149,11 +149,16 @@ function pickBestResult(results, title, artist, album) {
 }
 
 class MediaService {
-  constructor({ webContents, onState, onFullscreen, commandDir }) {
+  constructor({ webContents, onState, onFullscreen, onTrack, commandDir }) {
     this.webContents = webContents;
     this.onState = onState;
     this.onFullscreen = onFullscreen;
+    this.onTrack = onTrack;
     this.commandDir = commandDir;
+
+    /* Лайк Яндекс Музыки: сервис лайков присылает сюда состояние
+     * «поддерживается / уже лайкнут / идёт запрос». */
+    this.likeInfo = null;
 
     this.fullscreen = false;
 
@@ -344,6 +349,9 @@ class MediaService {
       .digest('hex')
       .slice(0, 16);
 
+    const previousKey = this.state && this.state.trackKey;
+    const isYandex = isYandexSource(raw.appId);
+
     this.state = {
       hasSession: true,
       trackKey,
@@ -358,6 +366,8 @@ class MediaService {
       durationMs: duration,
       appId: String(raw.appId || ''),
       sourceName: sourceLabel(raw.appId),
+      isYandex,
+      like: this.likeSnapshot(trackKey),
       artworkFile: String(raw.artworkFile || ''),
       canPlay: !!raw.canPlay,
       canPause: !!raw.canPause,
@@ -370,6 +380,50 @@ class MediaService {
     this.emitState();
     this.resolveArtwork(this.state);
     this.schedulePersist();
+
+    /* Первый трек — сразу, дальше раз в 10 секунд обновляем признак
+     * «лайкнут»: лайк могли поставить и в самом приложении. */
+    if (
+      previousKey !== trackKey ||
+      (isYandex && Date.now() - (this.lastTrackNotifyAt || 0) > 10000)
+    ) {
+      this.lastTrackNotifyAt = Date.now();
+      if (typeof this.onTrack === 'function') this.onTrack(this.state);
+    }
+  }
+
+  /* ------------------------- лайк Яндекс Музыки -------------------- */
+
+  likeSnapshot(trackKey) {
+    const info = this.likeInfo;
+
+    if (!info || info.trackKey !== trackKey) {
+      return { supported: false, liked: false, busy: false, trackId: null };
+    }
+
+    return {
+      supported: !!info.supported,
+      liked: !!info.liked,
+      busy: !!info.busy,
+      trackId: info.trackId || null
+    };
+  }
+
+  /* Обновление от YandexMusicService. Перерисовываем состояние, только
+   * если речь о текущем треке. */
+  setLikeInfo(trackKey, patch) {
+    if (!trackKey) return;
+
+    const base = this.likeInfo && this.likeInfo.trackKey === trackKey
+      ? this.likeInfo
+      : { trackKey };
+
+    this.likeInfo = { ...base, ...patch, trackKey };
+
+    if (this.state && this.state.trackKey === trackKey) {
+      this.state = { ...this.state, like: this.likeSnapshot(trackKey) };
+      this.emitState();
+    }
   }
 
   emitState() {
@@ -448,7 +502,12 @@ class MediaService {
       }
 
       // Обновляем время, иначе полоса прогресса улетела бы в конец.
-      this.state = { ...state, updatedAt: Date.now() };
+      // Статус лайка из файла не доверяем — его перепроверит сервис.
+      this.state = {
+        ...state,
+        like: { supported: false, liked: false, busy: false, trackId: null },
+        updatedAt: Date.now()
+      };
 
       try {
         const art = JSON.parse(fs.readFileSync(this.artFile, 'utf8'));

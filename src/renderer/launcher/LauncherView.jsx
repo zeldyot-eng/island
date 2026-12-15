@@ -71,6 +71,8 @@ export function LauncherView({
   onHold,
   onOpenMedia,
   onControl,
+  onOpenTrack,
+  onLike,
   droplet
 }) {
   const [mode, setMode] = useState('home'); // home | all | search | settings
@@ -380,6 +382,8 @@ export function LauncherView({
                 artwork={artwork}
                 onOpen={onOpenMedia}
                 onControl={onControl}
+                onOpenTrack={onOpenTrack}
+                onLike={onLike}
               />
             )}
 

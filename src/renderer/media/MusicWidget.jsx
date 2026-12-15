@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion';
 import { Artwork } from './Artwork';
+import { LikeButton } from './LikeButton';
 import { MediaControls } from './MediaControls';
 import { useProgress } from './useProgress';
 import { gradientFor, trackLines } from './utils';
 
 /* Музыкальный виджет в духе iPhone: обложка, метаданные, тонкая
  * полоса прогресса и компактные кнопки в одной скруглённой карточке. */
-export function MusicWidget({ state, artwork, onOpen, onControl }) {
+export function MusicWidget({ state, artwork, onOpen, onControl, onOpenTrack, onLike }) {
   const { progress } = useProgress(state);
   const { title, artist } = trackLines(state);
 
@@ -68,6 +69,12 @@ export function MusicWidget({ state, artwork, onOpen, onControl }) {
         </div>
 
         <div className="mw-actions" onClick={(event) => event.stopPropagation()}>
+          <LikeButton
+            compact
+            like={state?.like}
+            onToggle={onLike}
+            onOpenTrack={onOpenTrack}
+          />
           <MediaControls
             compact
             playing={isPlaying}

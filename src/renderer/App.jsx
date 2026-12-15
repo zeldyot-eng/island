@@ -12,6 +12,7 @@ import { useBeatPulse } from './media/useBeatPulse';
 import { useDetachGesture, useDroplet } from './media/useDroplet';
 import { useIdleBreath } from './media/useIdleBreath';
 import { useMedia } from './media/useMedia';
+import { applySourceStyle } from './theme';
 import { useClock } from './useClock';
 import { UpdateView } from './update/UpdateView';
 import { isUpdateVisible, useUpdater } from './update/useUpdater';
@@ -58,6 +59,7 @@ export function App() {
 
   const hasMedia = !!mediaState;
   const isPlaying = !!mediaState?.isPlaying;
+  const isYandex = !!mediaState?.isYandex;
   const dropletActive = droplet.active;
   const isMediaView = expanded && view === 'media' && hasMedia;
   const isActivityView = expanded && view === 'activity' && !!activity;
@@ -70,6 +72,19 @@ export function App() {
    * отзывается рябью у правого края — с той же стороны. */
   const prevDroplet = useRef(dropletActive);
   const [gulpKey, setGulpKey] = useState(0);
+
+  /* Стиль источника: пока играет Яндекс Музыка, остров плавно
+   * перекрашивается в её жёлтую палитру. В момент переключения по
+   * острову пробегает световой «взмах». */
+  const prevYandex = useRef(isYandex);
+  const [sourceSweep, setSourceSweep] = useState(0);
+
+  useEffect(() => {
+    applySourceStyle(isYandex ? 'yandex' : null);
+
+    if (isYandex && !prevYandex.current) setSourceSweep((value) => value + 1);
+    prevYandex.current = isYandex;
+  }, [isYandex]);
 
   /* Пока запускается приложение или поднимается чужое окно, остров
    * теряет фокус. На это время blur игнорируем — и в main, и здесь,
@@ -342,6 +357,8 @@ export function App() {
 
   const control = (action, value) => mediaAPI.control(action, value);
   const seek = (seconds) => mediaAPI.control('seek', Math.round(seconds * 1000));
+  const openTrack = () => mediaAPI.openTrack();
+  const likeTrack = () => mediaAPI.toggleLike();
 
   const activityAction = (action, value) => {
     if (activity) activityAPI.control(activity.id, action, value);
@@ -352,7 +369,7 @@ export function App() {
   return (
     <>
       <motion.div
-        className={`island ${expanded ? 'open' : ''} ${hasMedia ? 'has-media' : ''} ${activity ? 'has-activity' : ''} ${idleStrip ? 'idle' : ''}`}
+        className={`island ${expanded ? 'open' : ''} ${hasMedia ? 'has-media' : ''} ${activity ? 'has-activity' : ''} ${idleStrip ? 'idle' : ''} ${isYandex ? 'yandex' : ''}`}
         style={{ left: '50%', x: '-50%', scale: expanded || dropletActive || idleStrip ? 1 : rootScale }}
         initial={false}
         animate={
@@ -410,6 +427,19 @@ export function App() {
           }
         }}
       >
+        <span className="ym-tint" aria-hidden="true" />
+
+        {sourceSweep > 0 && (
+          <motion.span
+            key={sourceSweep}
+            className="ym-sweep"
+            aria-hidden="true"
+            initial={{ x: '-80%', opacity: 0 }}
+            animate={{ x: '180%', opacity: [0, 0.95, 0.85, 0] }}
+            transition={{ duration: 1.15, ease: [0.3, 0.6, 0.3, 1] }}
+          />
+        )}
+
         <motion.div
           className="island-content"
           initial={false}
@@ -439,7 +469,8 @@ export function App() {
                   onOpenLauncher={openLauncher}
                   onControl={control}
                   onSeek={seek}
-                  onOpenTrack={() => mediaAPI.openTrack()}
+                  onOpenTrack={openTrack}
+                  onLike={likeTrack}
                 />
               ) : (
                 <LauncherView
@@ -452,6 +483,8 @@ export function App() {
                   onHold={holdOpen}
                   onOpenMedia={openMedia}
                   onControl={control}
+                  onOpenTrack={openTrack}
+                  onLike={likeTrack}
                   droplet={droplet}
                 />
               )

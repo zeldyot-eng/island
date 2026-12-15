@@ -70,3 +70,220 @@ export function useTheme() {
     };
   }, []);
 }
+
+/* ------------------------------------------------------------------ */
+/*  Стиль источника: Яндекс Музыка                                    */
+/*                                                                     */
+/*  Когда музыка играет из приложения Яндекс Музыки, остров плавно     */
+/*  перекрашивается в её фирменные жёлтые цвета. CSS-переменные        */
+/*  меняются не рывком, а интерполяцией в requestAnimationFrame —      */
+/*  так переход выглядит одинаково во всех местах: кнопка play,        */
+/*  полоса прогресса, эквалайзер, тени и подсветки.                    */
+/* ------------------------------------------------------------------ */
+
+const SOURCE_PALETTES = {
+  yandex: {
+    '--accent': '#ffcc00',
+    '--accent-deep': '#f2b200',
+    '--accent-soft': '#ffe066',
+    '--accent-ink': '#1a1400',
+    '--accent-pale': '#fff8d6'
+  }
+};
+
+const ACCENT_VARS = [
+  '--accent',
+  '--accent-deep',
+  '--accent-soft',
+  '--accent-ink',
+  '--accent-pale'
+];
+
+/* Не у всех переменных есть RGB-двойник. */
+const RGB_VARS = {
+  '--accent': '--accent-rgb',
+  '--accent-deep': '--accent-deep-rgb',
+  '--accent-soft': '--accent-soft-rgb'
+};
+
+const SOURCE_TRANSITION_MS = 680;
+
+const hexToRgb = (hex) => {
+  const value = String(hex || '').replace('#', '').trim();
+  const full = value.length === 3
+    ? value.split('').map((c) => c + c).join('')
+    : value.padEnd(6, '0').slice(0, 6);
+  const num = parseInt(full, 16);
+  if (!Number.isFinite(num)) return [255, 255, 255];
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+};
+
+const parseColor = (value) => {
+  const text = String(value || '').trim();
+  if (!text) return [255, 255, 255];
+
+  if (text.startsWith('#')) return hexToRgb(text);
+
+  const match = text.match(/rgba?\(([^)]+)\)/i);
+  if (match) {
+    const parts = match[1].split(/[\s,\/]+/).map(Number);
+    return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+  }
+
+  return [255, 255, 255];
+};
+
+const rgbString = (rgb) =>
+  `rgb(${Math.round(rgb[0])} ${Math.round(rgb[1])} ${Math.round(rgb[2])})`;
+
+const rgbTriplet = (rgb) =>
+  `${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}`;
+
+const easeInOut = (t) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+let accentFrame = 0;
+let accentFallback = 0;
+let accentSource = null;
+
+/* Текущие значения переменных с учётом уже наложенной анимации. */
+function readComputedPalette() {
+  const style = getComputedStyle(document.documentElement);
+  const palette = {};
+  for (const name of ACCENT_VARS) {
+    palette[name] = parseColor(style.getPropertyValue(name));
+  }
+  return palette;
+}
+
+/* Палитра, заданная темой (data-theme), без наших inline-значений. */
+function readBasePalette() {
+  const inline = document.documentElement.style;
+  const saved = ACCENT_VARS.map((name) => [name, inline.getPropertyValue(name)]);
+
+  for (const name of ACCENT_VARS) inline.removeProperty(name);
+  const palette = readComputedPalette();
+
+  for (const [name, value] of saved) {
+    if (value) inline.setProperty(name, value);
+  }
+
+  return palette;
+}
+
+function writePalette(palette) {
+  const inline = document.documentElement.style;
+
+  for (const name of ACCENT_VARS) {
+    const rgb = palette[name];
+    if (!rgb) continue;
+
+    inline.setProperty(name, rgbString(rgb));
+
+    const rgbName = RGB_VARS[name];
+    if (rgbName) inline.setProperty(rgbName, rgbTriplet(rgb));
+  }
+}
+
+function stopAccentAnimation() {
+  if (accentFrame) {
+    cancelAnimationFrame(accentFrame);
+    accentFrame = 0;
+  }
+
+  if (accentFallback) {
+    clearTimeout(accentFallback);
+    accentFallback = 0;
+  }
+}
+
+/* Плавно перевести акцентные цвета в стиль источника.
+ * source: 'yandex' | null (вернуть цвета выбранной темы). */
+export function applySourceStyle(source) {
+  if (typeof document === 'undefined') return;
+
+  const next = source === 'yandex' ? 'yandex' : null;
+  if (next === accentSource) return;
+  accentSource = next;
+
+  stopAccentAnimation();
+
+  const root = document.documentElement;
+  const from = readComputedPalette();
+
+  /* Подложка Яндекс Музыки проявляется в том же такте, что и цвет:
+   * так она гарантированно доходит до цели даже в «уснувшем» окне. */
+  const tintFrom = Number.parseFloat(
+    getComputedStyle(root).getPropertyValue('--ym-tint-opacity')
+  ) || 0;
+  const tintTo = next ? 1 : 0;
+
+  const target = next
+    ? Object.fromEntries(
+        ACCENT_VARS.map((name) => [name, hexToRgb(SOURCE_PALETTES[next][name])])
+      )
+    : readBasePalette();
+
+  const started = performance.now();
+
+  const finish = () => {
+    accentFrame = 0;
+    accentFallback = 0;
+
+    // Вернулись к теме — снимаем inline-переменные, чтобы снова работал
+    // data-theme и переключение тем.
+    if (!next) {
+      for (const name of ACCENT_VARS) root.style.removeProperty(name);
+      for (const name of Object.values(RGB_VARS)) root.style.removeProperty(name);
+      root.style.removeProperty('--ym-tint-opacity');
+    }
+  };
+
+  /* Пользователь просил меньше анимаций — меняем цвета сразу. */
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    writePalette(target);
+    root.style.setProperty('--ym-tint-opacity', String(tintTo));
+    finish();
+    return;
+  }
+
+  const tick = () => {
+    const progress = Math.min(1, (performance.now() - started) / SOURCE_TRANSITION_MS);
+    const eased = easeInOut(progress);
+
+    const frame = {};
+    for (const name of ACCENT_VARS) {
+      const a = from[name] || target[name];
+      const b = target[name];
+      frame[name] = [
+        a[0] + (b[0] - a[0]) * eased,
+        a[1] + (b[1] - a[1]) * eased,
+        a[2] + (b[2] - a[2]) * eased
+      ];
+    }
+
+    writePalette(frame);
+    root.style.setProperty(
+      '--ym-tint-opacity',
+      String(tintFrom + (tintTo - tintFrom) * eased)
+    );
+
+    if (progress < 1) {
+      accentFrame = requestAnimationFrame(tick);
+      return;
+    }
+
+    finish();
+  };
+
+  accentFrame = requestAnimationFrame(tick);
+
+  /* Страховка: если окно скрыто или перекрыто, браузер может «усыпить»
+   * requestAnimationFrame — цвета всё равно должны дойти до цели. */
+  accentFallback = setTimeout(() => {
+    if (!accentFrame) return;
+    cancelAnimationFrame(accentFrame);
+    accentFrame = 0;
+    tick();
+  }, SOURCE_TRANSITION_MS + 420);
+}

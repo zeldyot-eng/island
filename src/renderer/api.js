@@ -74,6 +74,7 @@ export const mediaAPI = {
   getState: media.getState ? () => media.getState() : async () => ({ state: null, artwork: null }),
   control: media.control || noop,
   openTrack: media.openTrack || (async () => false),
+  toggleLike: media.toggleLike || (async () => ({ ok: false, supported: false, liked: false })),
   onState: media.onState || unsubscribe,
   onArtwork: media.onArtwork || unsubscribe
 };

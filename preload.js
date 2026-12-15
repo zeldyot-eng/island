@@ -159,6 +159,9 @@ contextBridge.exposeInMainWorld('mediaAPI', {
   // Открыть текущий трек на площадке-источнике (для ручного лайка).
   openTrack: () => ipcRenderer.invoke('media:open-track'),
 
+  // Поставить/снять лайк в Яндекс Музыке, не открывая приложение.
+  toggleLike: () => ipcRenderer.invoke('media:like'),
+
   onState: (callback) => {
     const handler = (_event, state) => callback(state);
     ipcRenderer.on('media:state', handler);
